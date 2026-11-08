@@ -47,8 +47,18 @@ python app.py
 
 1. 預設是 **測試模式**：到時間只會在終端機印出訊息，不會真的送出。
 2. 新增一則排程，按「立即發送」，確認終端機有印出內容。
-3. 確認無誤後，在右上角取消勾選「測試模式」，再對一個**只有你自己的測試群組**按「立即發送」，看 LINE 是否正確開啟群組並送出。
-4. 沒問題就可以正式排程了。
+3. **校正位置**（必做，否則正式模式會拒絕發送）：另開一個 PowerShell／終端機，在同一個資料夾執行
+   ```
+   python calibrate.py
+   ```
+   照提示把滑鼠移到 LINE 的「搜尋框」和「第一筆搜尋結果」上，程式會記住位置。
+4. **診斷測試**（不會真的送出）：
+   ```
+   python diagnose.py 你的測試群組名稱
+   ```
+   程式會放慢速度一步一步操作，最後只把測試文字貼到輸入框、不按 Enter。確認打開的是正確群組。
+5. 確認無誤後，在右上角取消勾選「測試模式」，再對一個**只有你自己的測試群組**按「立即發送」。
+6. 沒問題就可以正式排程了。
 
 ### macOS 額外設定
 系統設定 → 隱私權與安全性 → **輔助使用**，把「終端機」（或你執行 Python 的 App）打開，否則無法送出按鍵。
@@ -72,15 +82,25 @@ python app.py
 | `allow_tailscale` | `true` | 允許 Tailscale 裝置（你的手機）連線；設 `false` 就只能在電腦上用 |
 | `allow_lan` | `false` | 允許同一個 Wi-Fi 的裝置連線（不建議） |
 | `password_hash`、`secret_key` | 自動產生 | 不要手動修改；要改密碼請執行 `python app.py --reset-password` |
+| `require_calibration` | `true` | 沒執行過 `calibrate.py` 時拒絕正式發送，避免發錯群組 |
+| `click_search` / `click_first_result` / `click_message_box` | 由校正寫入 | 相對 LINE 視窗左上角的點擊位置 |
+| `result_double_click` | `false` | 點一下搜尋結果打不開聊天室時，改成 `true` |
 | `shortcuts_windows` / `shortcuts_mac` | 見檔案 | `chat_tab` 切到聊天分頁、`search` 開啟搜尋。若你的 LINE 版本快捷鍵不同，在這裡修改；`select_first_result` 可填 `down` 以先選第一筆結果 |
 
-> 快捷鍵會隨 LINE 版本略有不同。第一次用請在測試群組實測，若沒開到正確的聊天室，先手動按按看 `Ctrl+2`、`Ctrl+F`（Mac 為 `⌘`）是否會切到聊天列表與搜尋框，再調整設定。
+### 發錯群組／沒送出時
+- **總是發到置頂或最上面的群組**：代表搜尋沒生效。執行 `python calibrate.py` 校正，再用 `python diagnose.py 群組名稱` 確認。
+- **改了 LINE 視窗大小、切換最大化、換螢幕或改縮放比例**：要重新校正。移動視窗位置則不用。
+- **聊天室有打開，但訊息沒貼上或沒送出**：重新校正，並在第 3 步校正「訊息輸入框」。
+- **點了搜尋結果卻沒打開聊天室**：把 `config.json` 的 `result_double_click` 改成 `true`。
+- 群組名稱要和 LINE 上顯示的**完全一樣**，並且最好是唯一的（不會同時搜到好幾個）。
 
 ### 檔案說明
 ```
 line-scheduler/
 ├── app.py            # 網頁伺服器 + 每 10 秒檢查一次的排程器
 ├── line_sender.py    # 操作 LINE 電腦版送出訊息
+├── calibrate.py      # 校正搜尋框與搜尋結果的位置
+├── diagnose.py       # 放慢速度的診斷測試（不會送出）
 ├── static/index.html # 類 Buffer 的網頁介面
 ├── static/login.html # 手機登入頁
 ├── static/manifest.webmanifest, icon.png  # 加入主畫面用

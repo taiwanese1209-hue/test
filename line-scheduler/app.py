@@ -37,6 +37,11 @@ DEFAULT_CONFIG = {
     "allow_tailscale": True,  # 允許 Tailscale 網路內的裝置（你的手機）連線
     "allow_lan": False,       # 允許同一個 Wi-Fi 的裝置連線（不建議，除非你知道自己在做什麼）
     "password_hash": "",      # 第一次啟動時在終端機設定，不要手動填明碼
+    "require_calibration": True,  # 沒校正前不真的送出，避免發錯群組
+    "click_search": None,         # 由 calibrate.py 寫入
+    "click_first_result": None,
+    "click_message_box": None,
+    "result_double_click": False, # 點一下打不開聊天室時改成 true
     "shortcuts_windows": {"chat_tab": "ctrl+2", "search": "ctrl+f", "select_first_result": ""},
     "shortcuts_mac": {"chat_tab": "command+2", "search": "command+f", "select_first_result": ""},
 }
