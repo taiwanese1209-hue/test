@@ -1,16 +1,24 @@
 """
 LINE 排程發文器（類 Buffer）
 在自己電腦上執行：python app.py，然後打開 http://127.0.0.1:5000
+手機可透過 Tailscale 連線（見 README）。
 """
 
+import getpass
+import ipaddress
 import json
 import os
+import secrets
+import shutil
+import subprocess
+import sys
 import threading
 import time
 import uuid
 from datetime import datetime, timedelta
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, redirect, request, send_from_directory, session
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from line_sender import SendError, send_message
 
@@ -25,6 +33,10 @@ DEFAULT_CONFIG = {
     "grace_minutes": 10,      # 程式沒開時錯過的排程，在幾分鐘內仍補發
     "min_gap_seconds": 5,     # 連續兩則之間至少間隔幾秒
     "window_title": "LINE",
+    "port": 5000,
+    "allow_tailscale": True,  # 允許 Tailscale 網路內的裝置（你的手機）連線
+    "allow_lan": False,       # 允許同一個 Wi-Fi 的裝置連線（不建議，除非你知道自己在做什麼）
+    "password_hash": "",      # 第一次啟動時在終端機設定，不要手動填明碼
     "shortcuts_windows": {"chat_tab": "ctrl+2", "search": "ctrl+f", "select_first_result": ""},
     "shortcuts_mac": {"chat_tab": "command+2", "search": "command+f", "select_first_result": ""},
 }
@@ -32,6 +44,9 @@ DEFAULT_CONFIG = {
 app = Flask(__name__, static_folder="static")
 lock = threading.Lock()
 send_lock = threading.Lock()
+
+TAILSCALE_NETS = [ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48")]
+login_fails = {}  # ip -> [失敗次數, 解鎖時間]
 
 
 # ---------- 儲存 ----------
@@ -172,10 +187,89 @@ def scheduler_loop():
         time.sleep(10)
 
 
+# ---------- 連線控制與登入 ----------
+def client_ip():
+    ip = ipaddress.ip_address(request.remote_addr or "0.0.0.0")
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    return ip
+
+
+def is_local(ip):
+    # 也檢查 Host，避免經由本機代理（例如 tailscale serve）轉進來的連線被當成本機而免登入
+    host = request.host.rsplit(":", 1)[0].strip("[]")
+    return ip.is_loopback and host in ("127.0.0.1", "localhost", "::1")
+
+
+def network_allowed(ip, cfg):
+    if ip.is_loopback:
+        return True
+    if cfg.get("allow_tailscale", True) and any(ip in n for n in TAILSCALE_NETS):
+        return True
+    if cfg.get("allow_lan") and ip.is_private:
+        return True
+    return False
+
+
+PUBLIC_PATHS = {"/login", "/manifest.webmanifest", "/icon.png", "/icon.svg"}
+
+
+@app.before_request
+def guard():
+    cfg = load_config()
+    ip = client_ip()
+    if not network_allowed(ip, cfg):
+        return "Forbidden: 只允許本機或 Tailscale 連線", 403
+    if is_local(ip) or request.path in PUBLIC_PATHS:
+        return None  # 本機免登入
+    if session.get("auth"):
+        return None
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "請重新登入"}), 401
+    return redirect("/login")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    error = ""
+    ip = str(client_ip())
+    if request.method == "POST":
+        fails, until = login_fails.get(ip, [0, 0])
+        if time.time() < until:
+            error = "嘗試次數過多，請 5 分鐘後再試"
+        elif check_password_hash(load_config().get("password_hash", ""), request.form.get("password", "")):
+            login_fails.pop(ip, None)
+            session.permanent = True
+            session["auth"] = True
+            return redirect("/")
+        else:
+            fails += 1
+            login_fails[ip] = [0, time.time() + 300] if fails >= 5 else [fails, 0]
+            error = "密碼錯誤"
+    html = open(os.path.join(app.static_folder, "login.html"), encoding="utf-8").read()
+    return html.replace("{{ERROR}}", error)
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    return redirect("/login")
+
+
 # ---------- API ----------
 @app.get("/")
 def index():
     return send_from_directory(app.static_folder, "index.html")
+
+
+@app.get("/manifest.webmanifest")
+def manifest():
+    return send_from_directory(app.static_folder, "manifest.webmanifest", mimetype="application/manifest+json")
+
+
+@app.get("/icon.png")
+def icon_png():
+    return send_from_directory(app.static_folder, "icon.png")
 
 
 @app.get("/api/posts")
@@ -226,9 +320,16 @@ def send_now(pid):
     return jsonify({"ok": ok, "error": err}), (200 if ok else 500)
 
 
+PRIVATE_KEYS = ("password_hash", "secret_key")
+
+
+def public_config(cfg):
+    return {k: v for k, v in cfg.items() if k not in PRIVATE_KEYS}
+
+
 @app.get("/api/config")
 def get_config():
-    return jsonify(load_config())
+    return jsonify(public_config(load_config()))
 
 
 @app.put("/api/config")
@@ -239,12 +340,97 @@ def put_config():
         if k in body:
             cfg[k] = body[k]
     save_config(cfg)
-    return jsonify(cfg)
+    return jsonify(public_config(cfg))
+
+
+def find_tailscale():
+    candidates = [
+        shutil.which("tailscale"),
+        r"C:\Program Files\Tailscale\tailscale.exe",
+        "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+    ]
+    return next((c for c in candidates if c and os.path.exists(c)), None)
+
+
+def tailscale_info():
+    """回傳 (IPv4, MagicDNS 名稱)；沒裝或沒登入則回傳 (None, None)。"""
+    exe = find_tailscale()
+    if not exe:
+        return None, None
+    try:
+        out = subprocess.run([exe, "status", "--json"], capture_output=True, text=True, timeout=5).stdout
+        me = json.loads(out).get("Self", {})
+        ip = next((a for a in me.get("TailscaleIPs", []) if "." in a), None)
+        dns = (me.get("DNSName") or "").rstrip(".") or None
+        return ip, dns
+    except Exception:
+        return None, None
+
+
+def ensure_password(cfg):
+    if cfg.get("password_hash"):
+        return
+    if not sys.stdin.isatty():
+        print("尚未設定密碼：請在終端機直接執行 python app.py 來設定。手機將無法登入。")
+        return
+    print("第一次使用，請設定手機登入用的密碼（至少 6 個字元，輸入時不會顯示）")
+    while True:
+        pw = getpass.getpass("密碼：")
+        if len(pw) < 6:
+            print("太短了，至少 6 個字元")
+            continue
+        if getpass.getpass("再輸入一次：") != pw:
+            print("兩次不一樣，請重來")
+            continue
+        break
+    cfg["password_hash"] = generate_password_hash(pw)
+    save_config(cfg)
+    print("密碼已設定。要更改密碼：python app.py --reset-password\n")
+
+
+def main():
+    cfg = load_config()
+    if "--reset-password" in sys.argv:
+        cfg["password_hash"] = ""
+        save_config(cfg)
+    ensure_password(cfg)
+    if not cfg.get("secret_key"):
+        cfg["secret_key"] = secrets.token_hex(32)
+        save_config(cfg)
+    app.secret_key = cfg["secret_key"]
+    app.config.update(
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Strict",
+        PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+    )
+
+    port = int(cfg.get("port", 5000))
+    remote = cfg.get("allow_tailscale", True) or cfg.get("allow_lan")
+    host = "0.0.0.0" if remote else "127.0.0.1"
+
+    threading.Thread(target=scheduler_loop, daemon=True).start()
+
+    print("=" * 50)
+    print("LINE 排程器已啟動")
+    print(f"  電腦上開：http://127.0.0.1:{port}")
+    if cfg.get("allow_tailscale", True):
+        ts_ip, ts_dns = tailscale_info()
+        if ts_ip:
+            print(f"  手機上開（需開啟 Tailscale）：")
+            if ts_dns:
+                print(f"    http://{ts_dns.split('.')[0]}:{port}")
+            print(f"    http://{ts_ip}:{port}  ← 上面打不開就用這個")
+        else:
+            print("  找不到 Tailscale：請確認已安裝並登入，手機才連得到")
+    print("  這個視窗不要關，關掉就不會發送了")
+    print("=" * 50)
+    # 隱藏 Flask 預設的啟動訊息與每次請求的紀錄，避免顯示會被拒絕的區網位址造成混淆
+    import logging
+    import flask.cli
+    flask.cli.show_server_banner = lambda *a, **k: None
+    logging.getLogger("werkzeug").setLevel(logging.WARNING)
+    app.run(host=host, port=port, debug=False)
 
 
 if __name__ == "__main__":
-    load_config()
-    threading.Thread(target=scheduler_loop, daemon=True).start()
-    print("LINE 排程器已啟動：http://127.0.0.1:5000")
-    # 只綁 127.0.0.1，避免區網其他人操作你的 LINE
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    main()

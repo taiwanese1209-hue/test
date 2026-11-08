@@ -1,0 +1,9 @@
+{
+  "name": "LINE 排程發文",
+  "short_name": "LINE 排程",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f7f6",
+  "theme_color": "#06c755",
+  "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}
