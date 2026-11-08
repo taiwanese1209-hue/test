@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LINE 排程發文</title>
+<style>
+  :root{
+    --bg:#f5f7f6; --card:#fff; --text:#1d2522; --muted:#6b7672; --line:#06c755;
+    --line-dark:#05a948; --border:#e2e7e4; --danger:#e5484d; --warn:#d98a00; --chip:#eef7f1;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#121614; --card:#1b201e; --text:#e8eeeb; --muted:#97a39e; --border:#2b3330; --chip:#1f2c25; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+  header{display:flex;align-items:center;gap:12px;padding:14px 24px;background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:2}
+  header h1{font-size:18px;margin:0;display:flex;align-items:center;gap:8px}
+  .logo{width:28px;height:28px;border-radius:8px;background:var(--line);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+  .spacer{flex:1}
+  .toggle{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+  .toggle input{accent-color:var(--line);width:16px;height:16px}
+  .badge{font-size:12px;padding:2px 8px;border-radius:999px;background:#fff3d6;color:#8a5a00}
+  .badge.live{background:#dcf7e6;color:#077a36}
+  main{max-width:1100px;margin:0 auto;padding:24px;display:grid;grid-template-columns:380px 1fr;gap:24px}
+  @media (max-width:860px){ main{grid-template-columns:1fr;padding:16px} }
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px}
+  .compose{position:sticky;top:80px;align-self:start}
+  h2{font-size:15px;margin:0 0 14px}
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+  input[type=text],input[type=datetime-local],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+  textarea{min-height:160px;resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--line);outline-offset:-1px}
+  .count{text-align:right;font-size:12px;color:var(--muted);margin-top:4px}
+  .quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .quick button{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer}
+  .quick button:hover{border-color:var(--line);color:var(--line)}
+  .actions{display:flex;gap:8px;margin-top:16px}
+  .btn{border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
+  .btn.primary{background:var(--line);color:#fff;flex:1}
+  .btn.primary:hover{background:var(--line-dark)}
+  .btn.ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
+  .tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--border)}
+  .tab{padding:8px 14px;border:0;background:none;color:var(--muted);font:inherit;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tab.active{color:var(--text);border-color:var(--line);font-weight:600}
+  .tab .n{font-size:12px;background:var(--chip);border-radius:999px;padding:0 7px;margin-left:4px}
+  .day{font-size:13px;font-weight:600;color:var(--muted);margin:18px 0 8px}
+  .day:first-child{margin-top:0}
+  .post{display:grid;grid-template-columns:64px 1fr;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px}
+  .time{font-weight:700;font-size:16px}
+  .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+  .chip{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--chip)}
+  .chip.fail{background:#fde4e4;color:var(--danger)}
+  .chip.miss{background:#fff1d6;color:var(--warn)}
+  .chip.ok{background:#dcf7e6;color:#077a36}
+  .content{white-space:pre-wrap;word-break:break-word}
+  .err{color:var(--danger);font-size:13px;margin-top:6px}
+  .row-actions{display:flex;gap:12px;margin-top:10px}
+  .row-actions button{background:none;border:0;padding:0;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+  .row-actions button:hover{color:var(--line)}
+  .row-actions button.del:hover{color:var(--danger)}
+  .empty{text-align:center;color:var(--muted);padding:48px 0}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1d2522;color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="logo">LINE</span>排程發文</h1>
+  <span class="spacer"></span>
+  <span id="modeBadge" class="badge">測試模式</span>
+  <label class="toggle"><input type="checkbox" id="dryRun"> 測試模式（不真的送出）</label>
+</header>
+
+<main>
+  <section class="card compose">
+    <h2 id="formTitle">新增排程</h2>
+    <form id="form">
+      <label for="group">群組名稱（與 LINE 中顯示的完全一樣）</label>
+      <input type="text" id="group" list="groups" placeholder="例如：家族群組" required>
+      <datalist id="groups"></datalist>
+
+      <label for="content">訊息內容</label>
+      <textarea id="content" placeholder="想說的話…" required></textarea>
+      <div class="count"><span id="count">0</span> / 5000</div>
+
+      <label for="sendAt">發送時間</label>
+      <input type="datetime-local" id="sendAt" required>
+      <div class="quick">
+        <button type="button" data-q="10m">10 分鐘後</button>
+        <button type="button" data-q="1h">1 小時後</button>
+        <button type="button" data-q="t9">明天 09:00</button>
+        <button type="button" data-q="t20">明天 20:00</button>
+      </div>
+
+      <label for="repeat">重複</label>
+      <select id="repeat">
+        <option value="none">不重複</option>
+        <option value="daily">每天</option>
+        <option value="weekly">每週</option>
+      </select>
+
+      <div class="actions">
+        <button type="button" class="btn ghost" id="cancelEdit" hidden>取消</button>
+        <button type="submit" class="btn primary" id="submitBtn">加入排程</button>
+      </div>
+    </form>
+  </section>
+
+  <section>
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-tab="pending">排程中<span class="n" id="n-pending">0</span></button>
+      <button class="tab" data-tab="sent">已發送<span class="n" id="n-sent">0</span></button>
+      <button class="tab" data-tab="problem">失敗 / 錯過<span class="n" id="n-problem">0</span></button>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let posts = [], tab = "pending", editing = null;
+const REPEAT = {none:"", daily:"每天", weekly:"每週"};
+const WEEK = "日一二三四五六";
+
+const pad = n => String(n).padStart(2,"0");
+const fmtLocal = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2500); }
+
+async function api(path, opts={}){
+  const r = await fetch(path, {headers:{"Content-Type":"application/json"}, ...opts});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+async function load(){
+  posts = await api("/api/posts");
+  render();
+}
+
+function dayLabel(dateStr){
+  const d = new Date(dateStr+"T00:00");
+  const today = new Date(); today.setHours(0,0,0,0);
+  const diff = Math.round((d - today)/864e5);
+  const base = `${d.getMonth()+1}月${d.getDate()}日（${WEEK[d.getDay()]}）`;
+  return diff===0 ? "今天 · "+base : diff===1 ? "明天 · "+base : diff===-1 ? "昨天 · "+base : base;
+}
+
+function render(){
+  const groups = {
+    pending: posts.filter(p=>p.status==="pending").sort((a,b)=>a.send_at.localeCompare(b.send_at)),
+    sent: posts.filter(p=>p.status==="sent" || (p.history||[]).some(h=>h.ok)).sort((a,b)=>b.send_at.localeCompare(a.send_at)),
+    problem: posts.filter(p=>p.status==="failed"||p.status==="missed").sort((a,b)=>b.send_at.localeCompare(a.send_at)),
+  };
+  for(const k in groups) $("#n-"+k).textContent = groups[k].length;
+  $("#groups").innerHTML = [...new Set(posts.map(p=>p.group))].map(g=>`<option value="${esc(g)}">`).join("");
+
+  const list = groups[tab];
+  if(!list.length){ $("#list").innerHTML = `<div class="empty">${tab==="pending"?"還沒有排程，從左邊新增一則吧":"沒有資料"}</div>`; return; }
+
+  let html = "", lastDay = "";
+  for(const p of list){
+    const [day, time] = p.send_at.split("T");
+    if(day!==lastDay){ html += `<div class="day">${dayLabel(day)}</div>`; lastDay=day; }
+    const last = (p.history||[]).slice(-1)[0];
+    let status = "";
+    if(p.status==="failed") status = `<span class="chip fail">發送失敗</span>`;
+    else if(p.status==="missed") status = `<span class="chip miss">已錯過</span>`;
+    else if(tab==="sent" && last) status = `<span class="chip ok">${last.dry_run?"測試送出":"已送出"} ${last.at.slice(5,16)}</span>`;
+    html += `
+      <article class="post">
+        <div class="time">${time}</div>
+        <div>
+          <div class="meta">
+            <span class="chip">👥 ${esc(p.group)}</span>
+            ${REPEAT[p.repeat]?`<span class="chip">🔁 ${REPEAT[p.repeat]}</span>`:""}
+            ${status}
+          </div>
+          <div class="content">${esc(p.content)}</div>
+          ${p.last_error?`<div class="err">⚠ ${esc(p.last_error)}</div>`:""}
+          <div class="row-actions">
+            <button data-act="edit" data-id="${p.id}">${p.status==="pending"?"編輯":"重新排程"}</button>
+            <button data-act="send" data-id="${p.id}">立即發送</button>
+            <button data-act="dup" data-id="${p.id}">複製</button>
+            <button data-act="del" data-id="${p.id}" class="del">刪除</button>
+          </div>
+        </div>
+      </article>`;
+  }
+  $("#list").innerHTML = html;
+}
+
+function resetForm(){
+  editing = null;
+  $("#form").reset();
+  $("#formTitle").textContent = "新增排程";
+  $("#submitBtn").textContent = "加入排程";
+  $("#cancelEdit").hidden = true;
+  const d = new Date(Date.now()+60*60e3); d.setMinutes(0);
+  $("#sendAt").value = fmtLocal(d);
+  $("#count").textContent = 0;
+}
+
+function fillForm(p, isEdit){
+  $("#group").value = p.group;
+  $("#content").value = p.content;
+  $("#repeat").value = p.repeat;
+  $("#count").textContent = p.content.length;
+  if(isEdit){
+    editing = p.id;
+    $("#sendAt").value = p.status==="pending" ? p.send_at : fmtLocal(new Date(Date.now()+60*60e3));
+    $("#formTitle").textContent = "編輯排程";
+    $("#submitBtn").textContent = "儲存";
+    $("#cancelEdit").hidden = false;
+  }
+  $("#content").focus();
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+$("#form").addEventListener("submit", async e=>{
+  e.preventDefault();
+  const body = { group:$("#group").value, content:$("#content").value, send_at:$("#sendAt").value, repeat:$("#repeat").value };
+  if(new Date(body.send_at) < new Date() && !confirm("這個時間已經過了，確定要排程嗎？（會在 10 分鐘內補發，否則標為錯過）")) return;
+  try{
+    if(editing) await api("/api/posts/"+editing, {method:"PUT", body:JSON.stringify(body)});
+    else await api("/api/posts", {method:"POST", body:JSON.stringify(body)});
+    toast(editing?"已更新":"已加入排程");
+    const keepGroup = body.group;
+    resetForm(); $("#group").value = keepGroup;
+    tab = "pending"; setTab();
+    load();
+  }catch(err){ toast(err.message); }
+});
+
+$("#cancelEdit").onclick = resetForm;
+$("#content").addEventListener("input", e=> $("#count").textContent = e.target.value.length);
+
+document.querySelector(".quick").addEventListener("click", e=>{
+  const q = e.target.dataset.q; if(!q) return;
+  const d = new Date();
+  if(q==="10m") d.setMinutes(d.getMinutes()+10);
+  if(q==="1h") d.setHours(d.getHours()+1);
+  if(q==="t9"||q==="t20"){ d.setDate(d.getDate()+1); d.setHours(q==="t9"?9:20,0,0,0); }
+  $("#sendAt").value = fmtLocal(d);
+});
+
+$("#list").addEventListener("click", async e=>{
+  const b = e.target.closest("button[data-act]"); if(!b) return;
+  const p = posts.find(x=>x.id===b.dataset.id); if(!p) return;
+  const act = b.dataset.act;
+  if(act==="edit") fillForm(p, true);
+  if(act==="dup"){ resetForm(); fillForm(p, false); toast("已複製到左側，調整時間後加入"); }
+  if(act==="del" && confirm("確定刪除這則排程？")){ await api("/api/posts/"+p.id, {method:"DELETE"}); load(); }
+  if(act==="send" && confirm(`現在就送到「${p.group}」？\n送出期間請不要動滑鼠鍵盤。`)){
+    b.textContent = "發送中…";
+    try{ await api(`/api/posts/${p.id}/send`, {method:"POST"}); toast("已送出"); }
+    catch(err){ toast("失敗："+err.message); }
+    load();
+  }
+});
+
+function setTab(){ document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active", t.dataset.tab===tab)); render(); }
+$("#tabs").addEventListener("click", e=>{ const t=e.target.closest(".tab"); if(!t) return; tab=t.dataset.tab; setTab(); });
+
+async function loadConfig(){
+  const c = await api("/api/config");
+  $("#dryRun").checked = !!c.dry_run;
+  $("#modeBadge").textContent = c.dry_run ? "測試模式" : "正式發送中";
+  $("#modeBadge").classList.toggle("live", !c.dry_run);
+}
+$("#dryRun").addEventListener("change", async e=>{
+  if(!e.target.checked && !confirm("關閉測試模式後，排程會真的用你的 LINE 帳號送出。確定？")){ e.target.checked = true; return; }
+  await api("/api/config", {method:"PUT", body:JSON.stringify({dry_run:e.target.checked})});
+  loadConfig();
+});
+
+resetForm();
+load(); loadConfig();
+setInterval(load, 15000);
+</script>
+</body>
+</html>
