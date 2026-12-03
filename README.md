@@ -1,2 +1,54 @@
-# test
-Just a playground for me
+# 識破詐騙大作戰
+
+讓民眾在銀行等待叫號時，用手機練習識破金融詐騙的網頁小遊戲。
+掃描號碼單上的 QR code 即可遊玩，不需要登入。
+
+## 玩法
+
+一局 5 題，從所有類別中隨機抽出 5 個不重複的類別：
+
+- **4 題**：直接使用該類別的範例題
+- **1 題**：由 Claude Haiku 5.5 依照該類別的 `guide.md` 即時生成，出現在第 1～5 題的隨機位置
+
+每題出現前都有相同的固定等待時間（預設 26 秒），兩種題目的回應格式也完全相同，所以分不出哪一題是 AI 即時生成的。
+即時生成在開局時就於背景開始；若逾時或失敗，改用這局沒抽到的類別的範例題代替。
+
+## 專案結構
+
+```
+apps/web          React + TypeScript + Tailwind 前端（Vite）
+apps/server       Fastify + TypeScript 後端：出題、計時、判題、呼叫 Claude
+packages/shared   前後端共用的題目格式（Zod schema）與檢查規則
+content/categories 題庫：每個類別一個資料夾（guide.md + example.json）
+```
+
+## 開發
+
+需要 Node.js 22 以上。
+
+```bash
+npm install
+cp .env.example .env          # 填入 ANTHROPIC_API_KEY，或執行 ant auth login
+QUESTION_DELAY_MS=3000 npm run dev   # 前端 http://localhost:5173，等待時間縮短成 3 秒
+```
+
+沒有設定 API 金鑰也能玩，即時生成的那一題會自動改用範例題。
+
+| 指令 | 用途 |
+|---|---|
+| `npm run dev` | 同時啟動前後端 |
+| `npm test` | 執行測試 |
+| `npm run typecheck` | 型別檢查 |
+| `npm run check:content -w @game/server` | 檢查題庫所有類別的格式 |
+| `npm run gen:try -w @game/server -- 20` | 實測生成 20 次，看生成時間的 p95 與最慢值，用來校正等待時間 |
+
+## 正式環境
+
+```bash
+npm run build   # 打包前端到 apps/web/dist
+npm start       # 後端同時提供 API 與前端頁面（預設 port 3000）
+```
+
+## 新增題目
+
+見 [`content/README.md`](content/README.md)。

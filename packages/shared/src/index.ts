@@ -1,0 +1,127 @@
+import { z } from "zod";
+
+/** 情境呈現方式：LINE 類聊天、手機簡訊、來電逐字稿 */
+export const FormatSchema = z.enum(["chat", "sms", "call"]);
+export type Format = z.infer<typeof FormatSchema>;
+
+export const OptionIdSchema = z.enum(["A", "B", "C", "D"]);
+export type OptionId = z.infer<typeof OptionIdSchema>;
+
+export const MessageSchema = z.object({
+  /** them = 對方（可能是詐騙者）、me = 玩家、system = 系統提示（例如「未接來電」） */
+  sender: z.enum(["them", "me", "system"]),
+  text: z.string(),
+});
+export type Message = z.infer<typeof MessageSchema>;
+
+export const OptionSchema = z.object({
+  id: OptionIdSchema,
+  text: z.string(),
+});
+export type Option = z.infer<typeof OptionSchema>;
+
+export const RedFlagSchema = z.object({
+  /** 對應 messages 陣列的索引（從 0 開始） */
+  messageIndex: z.number().int(),
+  reason: z.string(),
+});
+export type RedFlag = z.infer<typeof RedFlagSchema>;
+
+/**
+ * 一道完整的題目。類別的 example.json 與 AI 即時生成的結果都必須符合這個格式。
+ * 這個 schema 也直接交給 Claude 當作結構化輸出的格式，所以只用 JSON Schema 支援的基本型別；
+ * 長度、索引範圍等規則放在 validateQuestion 檢查。
+ */
+export const QuestionSchema = z.object({
+  format: FormatSchema,
+  /** 一句話交代情境，例如「下班途中，你收到一則簡訊」 */
+  intro: z.string(),
+  /** 對方顯示名稱，例如「王小姐」「中華郵政」「未知來電」 */
+  contactName: z.string(),
+  /** 對方的補充資訊，例如電話號碼、LINE ID；沒有時給空字串 */
+  contactDetail: z.string(),
+  messages: z.array(MessageSchema),
+  /** 題目問句，例如「你應該怎麼做？」 */
+  question: z.string(),
+  options: z.array(OptionSchema),
+  answerId: OptionIdSchema,
+  /** 答題後顯示的說明 */
+  explanation: z.string(),
+  redFlags: z.array(RedFlagSchema),
+});
+export type Question = z.infer<typeof QuestionSchema>;
+
+/** 送到前端作答時的題目：拿掉答案、解說與破綻 */
+export type PublicQuestion = Omit<Question, "answerId" | "explanation" | "redFlags">;
+
+export function toPublicQuestion(q: Question): PublicQuestion {
+  const { answerId: _a, explanation: _e, redFlags: _r, ...rest } = q;
+  return rest;
+}
+
+const ALLOWED_NUMBERS = new Set(["165", "110", "113", "1999"]);
+
+/**
+ * 檢查 schema 表達不了的規則。回傳錯誤訊息陣列，空陣列代表通過。
+ * - 訊息數量、選項數量合理
+ * - 正解存在於選項中、選項 id 不重複
+ * - 破綻索引在訊息範圍內
+ * - 不出現可能是真實的電話號碼或網域（避免撞到真人或真實網站）
+ */
+export function validateQuestion(q: Question): string[] {
+  const errors: string[] = [];
+  if (q.messages.length < 1 || q.messages.length > 14) errors.push("messages 數量需介於 1～14");
+  if (q.options.length < 2 || q.options.length > 4) errors.push("options 數量需介於 2～4");
+  const ids = q.options.map((o) => o.id);
+  if (new Set(ids).size !== ids.length) errors.push("options 的 id 重複");
+  if (!ids.includes(q.answerId)) errors.push(`answerId ${q.answerId} 不在選項中`);
+  for (const f of q.redFlags) {
+    if (f.messageIndex < 0 || f.messageIndex >= q.messages.length) {
+      errors.push(`redFlags 的 messageIndex ${f.messageIndex} 超出範圍`);
+    }
+  }
+  if (q.redFlags.length === 0) errors.push("至少要有一個 redFlag");
+
+  const texts = [q.intro, q.contactName, q.contactDetail, ...q.messages.map((m) => m.text)];
+  for (const t of texts) {
+    // 連續 8 位以上的數字（允許 - 與空白分隔）且未用 X 遮蔽 → 可能是真實號碼
+    for (const m of t.matchAll(/\+?\d[\d\- ]{6,}\d/g)) {
+      const digits = m[0].replace(/\D/g, "");
+      if (digits.length >= 8 && !ALLOWED_NUMBERS.has(digits)) {
+        errors.push(`疑似真實號碼「${m[0]}」，請用 X 遮蔽部分數字`);
+      }
+    }
+    // 網域只能使用保留的 .example / .test / .invalid，或政府官方的 165 網站
+    for (const m of t.matchAll(/\b[a-z0-9][a-z0-9\-]*(?:\.[a-z0-9\-]+)*\.[a-z]{2,}\b/gi)) {
+      const host = m[0].toLowerCase();
+      if (/\.(example|test|invalid)$/.test(host) || host === "165.npa.gov.tw") continue;
+      errors.push(`網域「${m[0]}」需使用 .example 結尾的虛構網域`);
+    }
+  }
+  return errors;
+}
+
+// ---- API 型別 ----
+
+export interface CreateRoundResponse {
+  roundId: string;
+  total: number;
+}
+
+export type NextQuestionResponse =
+  | { status: "pending"; waitMs: number; delayMs: number }
+  | { status: "ready"; index: number; total: number; question: PublicQuestion };
+
+export interface AnswerRequest {
+  optionId: OptionId;
+}
+
+export interface AnswerResponse {
+  correct: boolean;
+  answerId: OptionId;
+  explanation: string;
+  redFlags: RedFlag[];
+  score: number;
+  answered: number;
+  total: number;
+}
