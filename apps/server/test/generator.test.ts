@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Question } from "@game/shared";
+import { validateQuestion, type Question } from "@game/shared";
 import { repairQuestion } from "../src/generator.js";
 
 const base: Question = {
@@ -45,5 +45,15 @@ describe("repairQuestion", () => {
 
   it("全部無效時留下空陣列，交給檢查判定失敗", () => {
     expect(repairQuestion({ ...base, redFlags: [{ messageIndex: 3, reason: "x" }] }).redFlags).toEqual([]);
+  });
+});
+
+describe("validateQuestion：解說不可提到選項代號", () => {
+  const withFlag = { ...base, redFlags: [{ messageIndex: 0, reason: "x" }] };
+  it.each(["正確答案是 C，因為…", "選項A看起來合理，但…", "應該選（B）才對", "答案：D"])("拒絕「%s」", (explanation) => {
+    expect(validateQuestion({ ...withFlag, explanation }).join()).toContain("選項代號");
+  });
+  it.each(["請撥打 165 查證。", "ATM 沒有解除分期的功能。", "收到 OTP 驗證碼不要給別人。"])("接受「%s」", (explanation) => {
+    expect(validateQuestion({ ...withFlag, explanation })).toEqual([]);
   });
 });

@@ -41,6 +41,16 @@ export class RoundError extends Error {
   }
 }
 
+const OPTION_IDS: OptionId[] = ["A", "B", "C", "D"];
+
+/** 打亂選項順序並依新順序重新標成 A、B、C、D，正解跟著對應，避免正解總是同一個位置 */
+export function shuffleOptions(q: Question, random: () => number): Question {
+  const shuffled = shuffle(q.options, random);
+  const options = shuffled.map((o, i) => ({ id: OPTION_IDS[i]!, text: o.text }));
+  const answerId = OPTION_IDS[shuffled.findIndex((o) => o.id === q.answerId)]!;
+  return { ...q, options, answerId };
+}
+
 function shuffle<T>(items: T[], random: () => number): T[] {
   const a = [...items];
   for (let i = a.length - 1; i > 0; i--) {
@@ -74,7 +84,7 @@ export function createRoundManager(opts: RoundManagerOptions) {
     const spares = picked.slice(opts.roundSize);
     const liveIndex = Math.floor(random() * opts.roundSize);
 
-    const pickExample = (c: Category) => c.examples[Math.floor(random() * c.examples.length)]!;
+    const pickExample = (c: Category) => shuffleOptions(c.examples[Math.floor(random() * c.examples.length)]!, random);
     const slots: Slot[] = chosen.map((c, i) =>
       i === liveIndex
         ? { categoryId: c.id, source: "live" }
@@ -91,7 +101,7 @@ export function createRoundManager(opts: RoundManagerOptions) {
     live.pending = opts
       .generate(category)
       .then((q) => {
-        live.question = q;
+        live.question = shuffleOptions(q, random);
         log(`[round ${round.id}] 第 ${liveIndex + 1} 題即時生成完成（${category.id}，${now() - startedAt} ms）`);
       })
       .catch((err: Error) => {

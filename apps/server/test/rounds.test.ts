@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { Question } from "@game/shared";
 import { loadCategories } from "../src/categories.js";
-import { createRoundManager } from "../src/rounds.js";
+import { createRoundManager, shuffleOptions } from "../src/rounds.js";
 
 const contentDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../content/categories");
 const categories = await loadCategories(contentDir);
@@ -137,5 +137,25 @@ describe("出題與作答", () => {
       expect(last.correct).toBe(i < 3);
     }
     expect(last).toMatchObject({ answered: 5, total: 5, score: 3 });
+  });
+});
+
+describe("選項隨機排序", () => {
+  const q = categories[0]!.examples[0]!;
+
+  it("打亂後正解的內容不變，且 id 依序是 A、B、C…", () => {
+    for (let i = 0; i < 50; i++) {
+      const s = shuffleOptions(q, Math.random);
+      expect(s.options.map((o) => o.id)).toEqual(["A", "B", "C", "D"].slice(0, q.options.length));
+      const correctText = q.options.find((o) => o.id === q.answerId)!.text;
+      expect(s.options.find((o) => o.id === s.answerId)!.text).toBe(correctText);
+      expect(new Set(s.options.map((o) => o.text))).toEqual(new Set(q.options.map((o) => o.text)));
+    }
+  });
+
+  it("正解會出現在每一個位置", () => {
+    const positions = new Set<string>();
+    for (let i = 0; i < 200; i++) positions.add(shuffleOptions(q, Math.random).answerId);
+    expect(positions.size).toBe(q.options.length);
   });
 });

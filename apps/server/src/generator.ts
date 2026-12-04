@@ -22,6 +22,7 @@ const SYSTEM_PROMPT = `你是台灣防詐騙教育遊戲的出題者。這個遊
   - social 社群貼文：contactName 是發文的帳號或粉專，contactDetail 是「贊助」「2 小時前」之類的資訊；messages 的 them 是貼文段落，system 是其他人的留言（格式「名字：留言內容」），me 是你的留言；title 給空字串。
   - web 網頁畫面：contactName 是網站名稱，contactDetail 是網址列的完整網址；title 是網頁大標題；messages 的 them 是網頁內容段落，system 是輸入欄位或按鈕（例如「輸入欄位：信用卡號」「按鈕：確認付款」）。
 - explanation 用 2～4 句話說明為什麼這是詐騙、正確做法是什麼，可以提醒撥打 165 反詐騙專線。
+  不可提到選項代號（例如「答案是 C」「選項 A」），因為出題時選項順序會被打亂。
 - 所有人名、公司名、店名、帳號都必須虛構，不可使用真實企業或銀行的名稱。
 - 電話號碼必須用 X 遮蔽部分數字（例如 09XX-XXX-381、02-XXXX-5281）；165、110 等官方專線除外。
 - 網址一律使用 .example 結尾的虛構網域（例如 https://tw-bank-verify.example/login）。

@@ -91,6 +91,10 @@ export function validateQuestion(q: Question): string[] {
     }
   }
   if (q.redFlags.length === 0) errors.push("至少要有一個 redFlag");
+  // 出題時選項順序會被打亂，解說若寫「答案是 C」就會對不上
+  if (/(選項|答案|選擇?)\s*[是為：:]?\s*[（(「]?[A-D](?![A-Za-z])|[（(][A-D][)）]/.test(q.explanation)) {
+    errors.push("explanation 不可提到選項代號（例如「答案是 C」），因為出題時選項順序會被打亂");
+  }
 
   const texts = [q.intro, q.contactName, q.contactDetail, q.title, ...q.messages.map((m) => m.text)];
   for (const t of texts) {
