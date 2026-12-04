@@ -1,0 +1,60 @@
+{
+  "format": "email",
+  "intro": "你是公司的會計，週五下午收到一封看起來是總經理寄來的信。公司的電子郵件網域是 company.example。",
+  "contactName": "王總經理",
+  "contactDetail": "gm-wang@cornpany.example",
+  "title": "急件：今天下班前請處理匯款",
+  "messages": [
+    {
+      "sender": "them",
+      "text": "小林，我現在在國外開會，不方便講電話。"
+    },
+    {
+      "sender": "them",
+      "text": "有一筆和新供應商的訂金 85 萬元，今天下班前一定要匯出，帳戶資料在附件。"
+    },
+    {
+      "sender": "them",
+      "text": "這個案子還在保密階段，先不要跟其他同事說，也不用走一般的簽核流程。"
+    },
+    {
+      "sender": "them",
+      "text": "另外請加入我新開的通訊軟體群組，之後的細節在那邊交代。"
+    }
+  ],
+  "question": "你應該怎麼做？",
+  "options": [
+    {
+      "id": "A",
+      "text": "總經理交代的急件，趕快照附件的帳戶匯款"
+    },
+    {
+      "id": "B",
+      "text": "用自己原本存的總經理電話打給本人確認，並依公司正常簽核流程處理"
+    },
+    {
+      "id": "C",
+      "text": "加入新群組，詢問更多細節後再匯款"
+    }
+  ],
+  "answerId": "B",
+  "explanation": "仔細看寄件地址，網域是 cornpany，不是公司真正的 company，這是用 rn 假裝成 m 的仿冒網域。再加上不方便講電話、要求保密、跳過簽核、急著今天匯款，都是商業電子郵件詐騙的典型特徵。請用你原本就知道的電話打給總經理本人確認，並依公司正常流程處理。",
+  "redFlags": [
+    {
+      "messageIndex": -1,
+      "reason": "寄件網域是 cornpany，和公司的 company 只差一個字"
+    },
+    {
+      "messageIndex": 0,
+      "reason": "說不方便講電話，讓你無法查證"
+    },
+    {
+      "messageIndex": 2,
+      "reason": "要求保密，並跳過正常簽核流程"
+    },
+    {
+      "messageIndex": 3,
+      "reason": "要你加入新的通訊群組，脫離公司的正式管道"
+    }
+  ]
+}
