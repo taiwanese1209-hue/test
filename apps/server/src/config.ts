@@ -1,7 +1,12 @@
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+
+// 讀取專案最上層的 .env（不存在就略過；已經設定的環境變數優先）
+const envFile = path.resolve(here, "../../../.env");
+if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 const num = (v: string | undefined, d: number) => (v ? Number(v) : d);
 
 /** Haiku 生成一題的時間上限（同時也是 API 逾時）。超過就改用備援題。 */
