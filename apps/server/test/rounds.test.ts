@@ -62,10 +62,11 @@ describe("一局的組成", () => {
 
 describe("多個範例題", () => {
   it("同一個類別有多題範例時，會隨機抽出不同的範例", async () => {
-    // 讓每個類別都有 3 題範例，用 intro 區分
+    // 讓每個類別都有 3 題範例，用 intro 區分；不放正常情境題，只測詐騙範例的抽選
     const multi = categories.map((c) => ({
       ...c,
       examples: [1, 2, 3].map((n) => ({ ...c.examples[0]!, intro: `範例 ${n}` })),
+      legit: [],
     }));
     const seen = new Set<string>();
     for (let i = 0; i < 30; i++) {
