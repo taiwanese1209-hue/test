@@ -49,6 +49,25 @@ npm run build   # 打包前端到 apps/web/dist
 npm start       # 後端同時提供 API 與前端頁面（預設 port 3000）
 ```
 
+## 部署（以 Render 為例）
+
+| 欄位 | 值 |
+|---|---|
+| Build Command | `npm ci --include=dev && npm run build` |
+| Start Command | `npm start` |
+| Health Check Path | `/api/health` |
+| 環境變數 | `ANTHROPIC_API_KEY`（必填）、`ROUND_LIMIT_PER_10_MIN`（選填，預設 30） |
+
+注意：進行中的局保存在伺服器記憶體裡，所以只能開**一個** instance，重新部署或重啟會中斷正在玩的局。
+
+部署完成後產生 QR code：
+
+```bash
+npm run qr -w @game/server -- https://你的網址
+```
+
+會在專案最上層產生 `qrcode.png`（高解析度圖片）與 `qrcode.svg`（向量檔，適合印刷）。
+
 ## 新增題目
 
 見 [`content/README.md`](content/README.md)。

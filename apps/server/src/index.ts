@@ -14,7 +14,12 @@ const rounds = createRoundManager({
   log: (msg) => console.log(msg),
 });
 
-const app = buildApp(rounds, { webDistDir: config.isProduction ? config.webDistDir : undefined });
+const app = await buildApp(rounds, {
+  webDistDir: config.isProduction ? config.webDistDir : undefined,
+  trustProxy: config.isProduction,
+  roundLimitMax: config.roundLimitMax,
+  roundLimitWindowMs: config.roundLimitWindowMs,
+});
 await app.listen({ port: config.port, host: "0.0.0.0" });
 console.log(
   `伺服器啟動：http://localhost:${config.port}（${categories.length} 個類別，模型 ${config.model}，每題等待 ${config.questionDelayMs} ms）`,

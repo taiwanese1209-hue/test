@@ -2,21 +2,48 @@ import fs from "node:fs";
 import path from "node:path";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
+import rateLimit from "@fastify/rate-limit";
 import { OptionIdSchema } from "@game/shared";
 import { RoundError, type RoundManager } from "./rounds.js";
 
-export function buildApp(rounds: RoundManager, opts: { webDistDir?: string; logger?: boolean } = {}) {
-  const app = Fastify({ logger: opts.logger ?? false });
+export interface AppOptions {
+  webDistDir?: string;
+  logger?: boolean;
+  /** 部署在 Render 等平台的反向代理後面時要開，才能取得玩家真正的 IP */
+  trustProxy?: boolean;
+  /** 同一個 IP 在 roundLimitWindowMs 內最多能開幾局 */
+  roundLimitMax?: number;
+  roundLimitWindowMs?: number;
+}
 
-  app.setErrorHandler((err, _req, reply) => {
+export async function buildApp(rounds: RoundManager, opts: AppOptions = {}) {
+  const app = Fastify({ logger: opts.logger ?? false, trustProxy: opts.trustProxy ?? false });
+
+  // 每開一局就會呼叫一次 Claude，所以限制同一個 IP 開局的頻率，避免被惡意刷用量
+  await app.register(rateLimit, {
+    global: false,
+    errorResponseBuilder: (_req, ctx) =>
+      Object.assign(new Error(`玩得太頻繁了，請 ${Math.ceil(ctx.ttl / 1000)} 秒後再試`), { statusCode: 429 }),
+  });
+
+  app.setErrorHandler((err: Error & { statusCode?: number }, _req, reply) => {
     if (err instanceof RoundError) return reply.status(err.statusCode).send({ error: err.message });
+    if (err.statusCode === 429) return reply.status(429).send({ error: err.message });
     app.log.error(err);
     return reply.status(500).send({ error: "伺服器發生錯誤" });
   });
 
   app.get("/api/health", async () => ({ ok: true }));
 
-  app.post("/api/rounds", async () => rounds.createRound());
+  app.post(
+    "/api/rounds",
+    {
+      config: {
+        rateLimit: { max: opts.roundLimitMax ?? 30, timeWindow: opts.roundLimitWindowMs ?? 10 * 60 * 1000 },
+      },
+    },
+    async () => rounds.createRound(),
+  );
 
   app.get<{ Params: { roundId: string; index: string } }>("/api/rounds/:roundId/questions/:index", async (req) =>
     rounds.nextQuestion(req.params.roundId, Number(req.params.index)),

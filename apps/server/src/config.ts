@@ -53,4 +53,7 @@ export const config = {
   contentDir: process.env.CONTENT_DIR ?? path.resolve(here, "../../../content/categories"),
   webDistDir: path.resolve(here, "../../web/dist"),
   isProduction: process.env.NODE_ENV === "production",
+  /** 同一個 IP 每 10 分鐘最多開幾局（銀行裡的民眾可能共用同一個 Wi-Fi 對外 IP，所以不要設太低） */
+  roundLimitMax: num(process.env.ROUND_LIMIT_PER_10_MIN, 30),
+  roundLimitWindowMs: 10 * 60 * 1000,
 };
