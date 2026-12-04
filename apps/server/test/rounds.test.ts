@@ -23,7 +23,7 @@ function setup(generate: (c: (typeof categories)[number]) => Promise<Question>) 
   return { rounds, clock };
 }
 
-const liveQuestion = (c: (typeof categories)[number]): Question => ({ ...c.example, intro: "AI 生成的新情境" });
+const liveQuestion = (c: (typeof categories)[number]): Question => ({ ...c.examples[0]!, intro: "AI 生成的新情境" });
 
 describe("一局的組成", () => {
   it("5 題來自 5 個不同類別，其中正好 1 題是即時生成", async () => {
@@ -57,6 +57,32 @@ describe("一局的組成", () => {
     const slots = rounds.inspect(roundId);
     expect(slots.every((s) => s.source === "example")).toBe(true);
     expect(new Set(slots.map((s) => s.categoryId)).size).toBe(5);
+  });
+});
+
+describe("多個範例題", () => {
+  it("同一個類別有多題範例時，會隨機抽出不同的範例", async () => {
+    // 讓每個類別都有 3 題範例，用 intro 區分
+    const multi = categories.map((c) => ({
+      ...c,
+      examples: [1, 2, 3].map((n) => ({ ...c.examples[0]!, intro: `範例 ${n}` })),
+    }));
+    const seen = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      const rounds = createRoundManager({
+        categories: multi,
+        generate: async () => {
+          throw new Error("不生成");
+        },
+        roundSize: 5,
+        delayMs: 0,
+        ttlMs: 3_600_000,
+      });
+      const { roundId } = rounds.createRound();
+      await rounds.settle(roundId);
+      for (const s of rounds.inspect(roundId)) seen.add(s.question!.intro);
+    }
+    expect(seen).toEqual(new Set(["範例 1", "範例 2", "範例 3"]));
   });
 });
 
@@ -105,8 +131,7 @@ describe("出題與作答", () => {
     const wrong = (id: string) => (["A", "B", "C"] as const).find((o) => o !== id)!;
     let last;
     for (let i = 0; i < 5; i++) {
-      // 測試用的即時生成題沿用範例的正解，所以可以從類別查出答案
-      const answerId = categories.find((c) => c.id === slots[i]!.categoryId)!.example.answerId;
+      const answerId = slots[i]!.question!.answerId;
       // 前 3 題答對，後 2 題答錯
       last = rounds.answer(roundId, i, i < 3 ? answerId : wrong(answerId));
       expect(last.correct).toBe(i < 3);

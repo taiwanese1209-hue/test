@@ -74,8 +74,11 @@ export function createRoundManager(opts: RoundManagerOptions) {
     const spares = picked.slice(opts.roundSize);
     const liveIndex = Math.floor(random() * opts.roundSize);
 
+    const pickExample = (c: Category) => c.examples[Math.floor(random() * c.examples.length)]!;
     const slots: Slot[] = chosen.map((c, i) =>
-      i === liveIndex ? { categoryId: c.id, source: "live" } : { categoryId: c.id, source: "example", question: c.example },
+      i === liveIndex
+        ? { categoryId: c.id, source: "live" }
+        : { categoryId: c.id, source: "example", question: pickExample(c) },
     );
 
     const round: Round = { id: randomUUID(), createdAt: now(), slots };
@@ -95,7 +98,7 @@ export function createRoundManager(opts: RoundManagerOptions) {
         const fallback = spares[Math.floor(random() * spares.length)] ?? category;
         live.categoryId = fallback.id;
         live.source = "example";
-        live.question = fallback.example;
+        live.question = pickExample(fallback);
         log(`[round ${round.id}] 第 ${liveIndex + 1} 題生成失敗，改用 ${fallback.id} 的範例題：${err.message}`);
       })
       .finally(() => {
@@ -166,9 +169,13 @@ export function createRoundManager(opts: RoundManagerOptions) {
     await Promise.all(getRound(roundId).slots.map((s) => s.pending));
   }
 
-  /** 測試用：查看每一題的來源 */
+  /** 測試用：查看每一題的來源與答案 */
   function inspect(roundId: string) {
-    return getRound(roundId).slots.map((s) => ({ categoryId: s.categoryId, source: s.source }));
+    return getRound(roundId).slots.map((s) => ({
+      categoryId: s.categoryId,
+      source: s.source,
+      question: s.question,
+    }));
   }
 
   return { createRound, getQuestions, answer, settle, inspect };

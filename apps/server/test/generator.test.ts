@@ -7,6 +7,7 @@ const base: Question = {
   intro: "情境",
   contactName: "某人",
   contactDetail: "",
+  title: "",
   messages: [
     { sender: "them", text: "一" },
     { sender: "them", text: "二" },
@@ -23,19 +24,21 @@ const base: Question = {
 };
 
 describe("repairQuestion", () => {
-  it("移除超出範圍與重複的破綻，保留有效的", () => {
+  it("移除超出範圍與重複的破綻，保留有效的（-1 代表標題列）", () => {
     const q = repairQuestion({
       ...base,
       redFlags: [
         { messageIndex: 1, reason: "有效" },
         { messageIndex: 7, reason: "超出範圍" },
-        { messageIndex: -1, reason: "負數" },
+        { messageIndex: -1, reason: "標題列（網址）" },
+        { messageIndex: -2, reason: "負數" },
         { messageIndex: 1, reason: "重複" },
         { messageIndex: 2, reason: "有效" },
       ],
     });
     expect(q.redFlags).toEqual([
       { messageIndex: 1, reason: "有效" },
+      { messageIndex: -1, reason: "標題列（網址）" },
       { messageIndex: 2, reason: "有效" },
     ]);
   });

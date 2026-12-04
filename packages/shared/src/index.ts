@@ -1,14 +1,22 @@
 import { z } from "zod";
 
-/** 情境呈現方式：LINE 類聊天、手機簡訊、來電逐字稿 */
-export const FormatSchema = z.enum(["chat", "sms", "call"]);
+/**
+ * 情境呈現方式：
+ * chat 聊天訊息、sms 手機簡訊、call 來電逐字稿、
+ * email 電子郵件、social 社群貼文、web 網頁畫面
+ */
+export const FormatSchema = z.enum(["chat", "sms", "call", "email", "social", "web"]);
 export type Format = z.infer<typeof FormatSchema>;
 
 export const OptionIdSchema = z.enum(["A", "B", "C", "D"]);
 export type OptionId = z.infer<typeof OptionIdSchema>;
 
 export const MessageSchema = z.object({
-  /** them = 對方（可能是詐騙者）、me = 玩家、system = 系統提示（例如「未接來電」） */
+  /**
+   * them = 對方的內容（聊天訊息、信件段落、貼文段落、網頁內容）
+   * me = 玩家說的話或留言
+   * system = 系統提示（例如「未接來電」）；在 social 是其他人的留言，在 web 是輸入欄位或按鈕
+   */
   sender: z.enum(["them", "me", "system"]),
   text: z.string(),
 });
@@ -21,7 +29,7 @@ export const OptionSchema = z.object({
 export type Option = z.infer<typeof OptionSchema>;
 
 export const RedFlagSchema = z.object({
-  /** 對應 messages 陣列的索引（從 0 開始） */
+  /** 對應 messages 陣列的索引（從 0 開始）；-1 代表標題列（對方名稱、電話、寄件地址或網址） */
   messageIndex: z.number().int(),
   reason: z.string(),
 });
@@ -36,10 +44,12 @@ export const QuestionSchema = z.object({
   format: FormatSchema,
   /** 一句話交代情境，例如「下班途中，你收到一則簡訊」 */
   intro: z.string(),
-  /** 對方顯示名稱，例如「王小姐」「中華郵政」「未知來電」 */
+  /** 對方顯示名稱：聯絡人、寄件人、粉專名稱或網站名稱，例如「王小姐」「未知來電」 */
   contactName: z.string(),
-  /** 對方的補充資訊，例如電話號碼、LINE ID；沒有時給空字串 */
+  /** 補充資訊：電話號碼、LINE ID、寄件地址、貼文時間或網址列的網址；沒有時給空字串 */
   contactDetail: z.string(),
+  /** email 的主旨、web 的網頁標題；其他格式給空字串 */
+  title: z.string(),
   messages: z.array(MessageSchema),
   /** 題目問句，例如「你應該怎麼做？」 */
   question: z.string(),
@@ -76,13 +86,13 @@ export function validateQuestion(q: Question): string[] {
   if (new Set(ids).size !== ids.length) errors.push("options 的 id 重複");
   if (!ids.includes(q.answerId)) errors.push(`answerId ${q.answerId} 不在選項中`);
   for (const f of q.redFlags) {
-    if (f.messageIndex < 0 || f.messageIndex >= q.messages.length) {
+    if (f.messageIndex < -1 || f.messageIndex >= q.messages.length) {
       errors.push(`redFlags 的 messageIndex ${f.messageIndex} 超出範圍`);
     }
   }
   if (q.redFlags.length === 0) errors.push("至少要有一個 redFlag");
 
-  const texts = [q.intro, q.contactName, q.contactDetail, ...q.messages.map((m) => m.text)];
+  const texts = [q.intro, q.contactName, q.contactDetail, q.title, ...q.messages.map((m) => m.text)];
   for (const t of texts) {
     // 連續 8 位以上的數字（允許 - 與空白分隔）且未用 X 遮蔽 → 可能是真實號碼
     for (const m of t.matchAll(/\+?\d[\d\- ]{6,}\d/g)) {

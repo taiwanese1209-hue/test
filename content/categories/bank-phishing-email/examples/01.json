@@ -1,0 +1,28 @@
+{
+  "format": "email",
+  "intro": "你在電子信箱收到一封看起來是銀行寄來的信。",
+  "contactName": "台灣聯合銀行 客服中心",
+  "contactDetail": "service@tw-unionbank-secure.example",
+  "title": "【重要】您的網路銀行帳戶已被暫時鎖定",
+  "messages": [
+    { "sender": "them", "text": "親愛的客戶您好：" },
+    { "sender": "them", "text": "系統偵測到您的帳戶有異常登入紀錄，為保障您的資金安全，網路銀行功能已暫時鎖定。" },
+    { "sender": "them", "text": "請於 24 小時內點擊下方連結完成身分驗證，逾期帳戶將永久停用：https://tw-unionbank-secure.example/verify" },
+    { "sender": "them", "text": "驗證時請輸入您的網路銀行帳號、密碼，以及手機收到的簡訊驗證碼。" }
+  ],
+  "question": "收到這封信，你應該怎麼做？",
+  "options": [
+    { "id": "A", "text": "帳戶被鎖住很嚴重，馬上點連結驗證" },
+    { "id": "B", "text": "回信詢問這封信是不是真的" },
+    { "id": "C", "text": "不點連結，自己打開銀行官方 APP，或撥打存摺上的客服電話確認" },
+    { "id": "D", "text": "先輸入帳號密碼，驗證碼不要填就好" }
+  ],
+  "answerId": "C",
+  "explanation": "這是假冒銀行的釣魚信。寄件地址和連結都不是銀行的官方網域，信中用「24 小時內」「永久停用」製造恐慌，還要你輸入帳號、密碼和驗證碼。銀行不會用 email 要求你點連結登入。回信問寄件人沒有用，因為回覆你的也是詐騙集團。請自己打開官方 APP 或撥打存摺上的客服電話確認。",
+  "redFlags": [
+    { "messageIndex": -1, "reason": "寄件地址不是銀行的官方網域" },
+    { "messageIndex": 0, "reason": "稱呼籠統，沒有你的姓名" },
+    { "messageIndex": 2, "reason": "限時處理、威脅永久停用，並附上不明連結" },
+    { "messageIndex": 3, "reason": "要求輸入密碼和簡訊驗證碼，銀行絕對不會這樣要求" }
+  ]
+}

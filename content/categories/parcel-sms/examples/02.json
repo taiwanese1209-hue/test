@@ -1,0 +1,27 @@
+{
+  "format": "web",
+  "intro": "你點開一則「包裹地址不完整」的簡訊連結，手機打開了這個網頁。",
+  "contactName": "物流服務中心",
+  "contactDetail": "https://tw-parcel-check.example/pay",
+  "title": "包裹重新投遞申請",
+  "messages": [
+    { "sender": "them", "text": "您的包裹（單號 TW58XXXXX21）因地址資訊不完整，目前暫存於物流中心。" },
+    { "sender": "them", "text": "請於 24 小時內完成資料更新並支付重新投遞費 NT$ 25，逾期包裹將退回寄件人。" },
+    { "sender": "system", "text": "輸入欄位：收件人姓名、地址" },
+    { "sender": "system", "text": "輸入欄位：信用卡號、有效期限、背面末三碼" },
+    { "sender": "system", "text": "按鈕：確認付款" }
+  ],
+  "question": "看到這個網頁，你應該怎麼做？",
+  "options": [
+    { "id": "A", "text": "只要 25 元，填完資料趕快付款" },
+    { "id": "B", "text": "關掉網頁，自己打開物流公司的官方 APP 或官網查詢包裹" },
+    { "id": "C", "text": "只填姓名和地址，不填信用卡" }
+  ],
+  "answerId": "B",
+  "explanation": "這是仿冒物流公司的釣魚網頁：網址不是官方網域，還用「24 小時內」「逾期退回」製造急迫感。小額運費只是誘餌，真正目的是騙走信用卡資料和之後的簡訊驗證碼。就算只填姓名地址，也是把個資交給詐騙集團。請關掉網頁，自己打開官方 APP 或官網查詢。",
+  "redFlags": [
+    { "messageIndex": -1, "reason": "網址不是物流公司的官方網域" },
+    { "messageIndex": 1, "reason": "限時 24 小時、逾期退回，製造急迫感" },
+    { "messageIndex": 3, "reason": "為了 25 元運費要求輸入完整信用卡資料" }
+  ]
+}
