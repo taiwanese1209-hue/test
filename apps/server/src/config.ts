@@ -37,8 +37,9 @@ if (env) {
 }
 const num = (v: string | undefined, d: number) => (v ? Number(v) : d);
 
-/** Haiku 生成一題的時間上限（同時也是 API 逾時）。超過就改用備援題。 */
-const generationTimeoutMs = num(process.env.GENERATION_TIMEOUT_MS, 25_000);
+/** Haiku 生成一題的時間上限（同時也是 API 逾時）。超過就改用備援題。
+ * 實測 20 次：p50 5.4 秒、最慢 6.4 秒，所以設 10 秒保留餘裕。 */
+const generationTimeoutMs = num(process.env.GENERATION_TIMEOUT_MS, 10_000);
 
 export const config = {
   port: num(process.env.PORT, 3000),

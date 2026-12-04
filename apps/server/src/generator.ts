@@ -13,7 +13,7 @@ const SYSTEM_PROMPT = `你是台灣防詐騙教育遊戲的出題者。這個遊
 - 情境要和範例不同：換人物、換說詞、換細節，但難度、長度和格式要和範例相近。
 - messages 3～8 則為佳；options 3～4 個，id 依序用 A、B、C、D；只有一個正解。
 - 錯誤選項要看起來有點道理，不能一眼就看出是錯的。
-- redFlags 指出對話中的破綻，messageIndex 是 messages 陣列的索引（從 0 開始）。
+- redFlags 指出對話中的破綻，messageIndex 是 messages 陣列的索引：第一則是 0，最後一則是「messages 數量減 1」，不可超出範圍。
 - explanation 用 2～4 句話說明為什麼這是詐騙、正確做法是什麼，可以提醒撥打 165 反詐騙專線。
 - 所有人名、公司名、店名、帳號都必須虛構，不可使用真實企業或銀行的名稱。
 - 電話號碼必須用 X 遮蔽部分數字（例如 09XX-XXX-381、02-XXXX-5281）；165、110 等官方專線除外。
@@ -42,9 +42,24 @@ export const generateQuestion: GenerateFn = async (category) => {
 
   if (response.stop_reason === "refusal") throw new Error("模型拒絕生成");
   if (response.stop_reason === "max_tokens") throw new Error("輸出被截斷");
-  const question = response.parsed_output;
-  if (!question) throw new Error("輸出無法解析");
+  if (!response.parsed_output) throw new Error("輸出無法解析");
+  const question = repairQuestion(response.parsed_output);
   const errors = validateQuestion(question);
   if (errors.length) throw new Error(`生成的題目未通過檢查：${errors.join("；")}`);
   return question;
 };
+
+/**
+ * 修正 AI 偶爾會犯、但不影響題目本身的小錯：
+ * 移除超出訊息範圍或重複的破綻標記。修正後若一個破綻都不剩，交給 validateQuestion 判定失敗。
+ */
+export function repairQuestion(q: Question): Question {
+  const seen = new Set<number>();
+  const redFlags = q.redFlags.filter((f) => {
+    if (!Number.isInteger(f.messageIndex) || f.messageIndex < 0 || f.messageIndex >= q.messages.length) return false;
+    if (seen.has(f.messageIndex)) return false;
+    seen.add(f.messageIndex);
+    return true;
+  });
+  return { ...q, redFlags };
+}
