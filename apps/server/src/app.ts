@@ -60,9 +60,17 @@ export async function buildApp(rounds: RoundManager, opts: AppOptions = {}) {
 
   // 正式環境：同一個伺服器提供前端頁面
   if (opts.webDistDir && fs.existsSync(opts.webDistDir)) {
-    app.register(fastifyStatic, { root: opts.webDistDir });
+    // index.html 每次都要向伺服器確認是否有新版；assets 檔名帶有內容雜湊，可以長期快取
+    const setCache = (reply: { header: (k: string, v: string) => unknown }, filePath: string) => {
+      reply.header(
+        "Cache-Control",
+        filePath.includes(`${path.sep}assets${path.sep}`) ? "public, max-age=31536000, immutable" : "no-cache",
+      );
+    };
+    app.register(fastifyStatic, { root: opts.webDistDir, cacheControl: false, setHeaders: setCache });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith("/api/")) return reply.status(404).send({ error: "Not found" });
+      reply.header("Cache-Control", "no-cache");
       return reply.sendFile("index.html", path.resolve(opts.webDistDir!));
     });
   }
