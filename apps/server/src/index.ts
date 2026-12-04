@@ -11,6 +11,7 @@ const rounds = createRoundManager({
   roundSize: config.roundSize,
   delayMs: config.questionDelayMs,
   ttlMs: config.roundTtlMs,
+  legitRate: config.legitRate,
   log: (msg) => console.log(msg),
 });
 

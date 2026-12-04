@@ -57,3 +57,16 @@ describe("validateQuestion：解說不可提到選項代號", () => {
     expect(validateQuestion({ ...withFlag, explanation })).toEqual([]);
   });
 });
+
+describe("validateQuestion：正常情境不可有網址", () => {
+  const legitBase = { ...base, redFlags: [{ messageIndex: 0, reason: "沒有連結" }] };
+  it("訊息裡有網址就拒絕", () => {
+    const q = { ...legitBase, messages: [{ sender: "them" as const, text: "請點 https://bank.example/login 查看" }] };
+    expect(validateQuestion(q, { legit: true }).join()).toContain("不可以包含網址");
+    // 同樣的內容當作詐騙題則允許（網域是 .example）
+    expect(validateQuestion(q)).toEqual([]);
+  });
+  it("沒有網址就通過", () => {
+    expect(validateQuestion(legitBase, { legit: true })).toEqual([]);
+  });
+});

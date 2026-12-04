@@ -13,6 +13,8 @@ interface Slot {
   categoryId: string;
   /** 只給伺服器 log 用，永遠不會送到前端 */
   source: "example" | "live";
+  /** false 代表正常情境題（legit），只在答題後告訴前端 */
+  isScam: boolean;
   question?: Question;
   pending?: Promise<void>;
   chosen?: OptionId;
@@ -30,6 +32,8 @@ export interface RoundManagerOptions {
   roundSize: number;
   delayMs: number;
   ttlMs: number;
+  /** 非 AI 生成的題目，抽到正常情境題的機率（該類別有 legit 題時才會抽） */
+  legitRate?: number;
   now?: () => number;
   random?: () => number;
   log?: (msg: string) => void;
@@ -63,6 +67,7 @@ function shuffle<T>(items: T[], random: () => number): T[] {
 export function createRoundManager(opts: RoundManagerOptions) {
   const now = opts.now ?? Date.now;
   const random = opts.random ?? Math.random;
+  const legitRate = opts.legitRate ?? 0.25;
   const log = opts.log ?? (() => {});
   const rounds = new Map<string, Round>();
   const byId = new Map(opts.categories.map((c) => [c.id, c]));
@@ -85,11 +90,15 @@ export function createRoundManager(opts: RoundManagerOptions) {
     const liveIndex = Math.floor(random() * opts.roundSize);
 
     const pickExample = (c: Category) => shuffleOptions(c.examples[Math.floor(random() * c.examples.length)]!, random);
-    const slots: Slot[] = chosen.map((c, i) =>
-      i === liveIndex
-        ? { categoryId: c.id, source: "live" }
-        : { categoryId: c.id, source: "example", question: pickExample(c) },
-    );
+    const pickLegit = (c: Category) => shuffleOptions(c.legit[Math.floor(random() * c.legit.length)]!, random);
+    const slots: Slot[] = chosen.map((c, i): Slot => {
+      // AI 生成的那一題只生成詐騙題；正常情境題全部來自人工審核過的 legit/ 範例
+      if (i === liveIndex) return { categoryId: c.id, source: "live", isScam: true };
+      if (c.legit.length > 0 && random() < legitRate) {
+        return { categoryId: c.id, source: "example", isScam: false, question: pickLegit(c) };
+      }
+      return { categoryId: c.id, source: "example", isScam: true, question: pickExample(c) };
+    });
 
     const round: Round = { id: randomUUID(), createdAt: now(), slots };
     rounds.set(round.id, round);
@@ -165,6 +174,7 @@ export function createRoundManager(opts: RoundManagerOptions) {
     const score = answered.filter((s) => s.chosen === s.question!.answerId).length;
     return {
       correct: optionId === q.answerId,
+      isScam: slot.isScam,
       answerId: q.answerId,
       explanation: q.explanation,
       redFlags: q.redFlags,
@@ -184,6 +194,7 @@ export function createRoundManager(opts: RoundManagerOptions) {
     return getRound(roundId).slots.map((s) => ({
       categoryId: s.categoryId,
       source: s.source,
+      isScam: s.isScam,
       question: s.question,
     }));
   }

@@ -28,6 +28,9 @@ export const OptionSchema = z.object({
 });
 export type Option = z.infer<typeof OptionSchema>;
 
+/**
+ * 詐騙題：破綻。正常情境題（legit）：讓人可以放心的地方。
+ */
 export const RedFlagSchema = z.object({
   /** 對應 messages 陣列的索引（從 0 開始）；-1 代表標題列（對方名稱、電話、寄件地址或網址） */
   messageIndex: z.number().int(),
@@ -78,7 +81,7 @@ const ALLOWED_NUMBERS = new Set(["165", "110", "113", "1999"]);
  * - 破綻索引在訊息範圍內
  * - 不出現可能是真實的電話號碼或網域（避免撞到真人或真實網站）
  */
-export function validateQuestion(q: Question): string[] {
+export function validateQuestion(q: Question, opts: { legit?: boolean } = {}): string[] {
   const errors: string[] = [];
   if (q.messages.length < 1 || q.messages.length > 14) errors.push("messages 數量需介於 1～14");
   if (q.options.length < 2 || q.options.length > 4) errors.push("options 數量需介於 2～4");
@@ -90,7 +93,9 @@ export function validateQuestion(q: Question): string[] {
       errors.push(`redFlags 的 messageIndex ${f.messageIndex} 超出範圍`);
     }
   }
-  if (q.redFlags.length === 0) errors.push("至少要有一個 redFlag");
+  if (q.redFlags.length === 0) {
+    errors.push(opts.legit ? "至少要有一個 redFlag（正常情境裡標出可以放心的地方）" : "至少要有一個 redFlag");
+  }
   // 出題時選項順序會被打亂，解說若寫「答案是 C」就會對不上
   if (/(選項|答案|選擇?)\s*[是為：:]?\s*[（(「]?[A-D](?![A-Za-z])|[（(][A-D][)）]/.test(q.explanation)) {
     errors.push("explanation 不可提到選項代號（例如「答案是 C」），因為出題時選項順序會被打亂");
@@ -110,6 +115,14 @@ export function validateQuestion(q: Question): string[] {
       const host = m[0].toLowerCase();
       if (/\.(example|test|invalid)$/.test(host) || host === "165.npa.gov.tw") continue;
       errors.push(`網域「${m[0]}」需使用 .example 結尾的虛構網域`);
+    }
+  }
+  // 正常情境不能教民眾「點連結也沒關係」：訊息內容裡不可以有任何網址
+  if (opts.legit) {
+    for (const [i, m] of q.messages.entries()) {
+      if (/https?:\/\/|www\.|\b[a-z0-9][a-z0-9\-]*(?:\.[a-z0-9\-]+)*\.[a-z]{2,}\b/i.test(m.text)) {
+        errors.push(`正常情境的 messages[${i}] 不可以包含網址或網域，避免教民眾點擊訊息裡的連結`);
+      }
     }
   }
   return errors;
@@ -133,6 +146,8 @@ export interface AnswerRequest {
 
 export interface AnswerResponse {
   correct: boolean;
+  /** 這一題是不是詐騙；false 代表正常情境，redFlags 是「可以放心的地方」 */
+  isScam: boolean;
   answerId: OptionId;
   explanation: string;
   redFlags: RedFlag[];

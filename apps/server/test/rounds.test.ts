@@ -159,3 +159,78 @@ describe("選項隨機排序", () => {
     expect(positions.size).toBe(q.options.length);
   });
 });
+
+describe("正常情境題（legit）", () => {
+  // 每個類別都加一題正常情境題，用 intro 標記
+  const withLegit = categories.map((c) => ({
+    ...c,
+    legit: [{ ...c.examples[0]!, intro: "正常情境" }],
+  }));
+
+  function makeRounds(legitRate?: number) {
+    return createRoundManager({
+      categories: withLegit,
+      generate: async (c) => liveQuestion(c),
+      roundSize: 5,
+      delayMs: 0,
+      ttlMs: 3_600_000,
+      legitRate,
+    });
+  }
+
+  it("大約 25% 的範例題會是正常情境，且 AI 生成的那一題一定是詐騙題", async () => {
+    let legit = 0;
+    let total = 0;
+    const perRound = new Set<number>();
+    for (let i = 0; i < 400; i++) {
+      const rounds = makeRounds();
+      const { roundId } = rounds.createRound();
+      await rounds.settle(roundId);
+      const slots = rounds.inspect(roundId);
+      for (const s of slots) {
+        if (s.source === "live") expect(s.isScam).toBe(true);
+        else {
+          total++;
+          if (!s.isScam) {
+            legit++;
+            expect(s.question!.intro).toBe("正常情境");
+          }
+        }
+      }
+      perRound.add(slots.filter((s) => !s.isScam).length);
+    }
+    expect(legit / total).toBeGreaterThan(0.2);
+    expect(legit / total).toBeLessThan(0.3);
+    // 每局的正常情境題數不固定，玩家無法預測
+    expect(perRound.has(0) && perRound.has(1) && perRound.has(2)).toBe(true);
+  });
+
+  it("作答後才告訴前端這題是不是詐騙", async () => {
+    const rounds = makeRounds(1); // 範例題全部抽正常情境
+    const { roundId } = rounds.createRound();
+    await rounds.settle(roundId);
+    const ready = rounds.getQuestions(roundId);
+    if (ready.status !== "ready") throw new Error("應該已經出題");
+    for (const q of ready.questions) expect(q).not.toHaveProperty("isScam");
+
+    const slots = rounds.inspect(roundId);
+    for (let i = 0; i < 5; i++) {
+      const res = rounds.answer(roundId, i, slots[i]!.question!.answerId);
+      expect(res.isScam).toBe(slots[i]!.source === "live");
+    }
+  });
+
+  it("沒有 legit 題的類別不會抽到正常情境", async () => {
+    const rounds = createRoundManager({
+      categories: categories.map((c) => ({ ...c, legit: [] })),
+      generate: async (c) => liveQuestion(c),
+      roundSize: 5,
+      delayMs: 0,
+      ttlMs: 3_600_000,
+      legitRate: 1,
+    });
+    const { roundId } = rounds.createRound();
+    await rounds.settle(roundId);
+    expect(rounds.inspect(roundId).every((s) => s.isScam)).toBe(true);
+  });
+});
