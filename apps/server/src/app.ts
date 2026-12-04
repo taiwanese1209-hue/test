@@ -45,8 +45,8 @@ export async function buildApp(rounds: RoundManager, opts: AppOptions = {}) {
     async () => rounds.createRound(),
   );
 
-  app.get<{ Params: { roundId: string; index: string } }>("/api/rounds/:roundId/questions/:index", async (req) =>
-    rounds.nextQuestion(req.params.roundId, Number(req.params.index)),
+  app.get<{ Params: { roundId: string } }>("/api/rounds/:roundId/questions", async (req) =>
+    rounds.getQuestions(req.params.roundId),
   );
 
   app.post<{ Params: { roundId: string; index: string }; Body: { optionId?: unknown } }>(

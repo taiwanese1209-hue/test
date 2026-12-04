@@ -108,9 +108,10 @@ export interface CreateRoundResponse {
   total: number;
 }
 
-export type NextQuestionResponse =
+/** 開局後一次取得整局的題目；準備好之前回傳 pending */
+export type RoundQuestionsResponse =
   | { status: "pending"; waitMs: number; delayMs: number }
-  | { status: "ready"; index: number; total: number; question: PublicQuestion };
+  | { status: "ready"; questions: PublicQuestion[] };
 
 export interface AnswerRequest {
   optionId: OptionId;

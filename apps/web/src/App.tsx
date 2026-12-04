@@ -3,11 +3,13 @@ import { HomeScreen } from './components/HomeScreen'
 import { LoadingScreen } from './components/LoadingScreen'
 import { QuestionScreen } from './components/QuestionScreen'
 import { ResultScreen } from './components/ResultScreen'
+import { HotlinePage } from './components/Hotline165'
 
 export default function App() {
   const phase = useGame((s) => s.phase)
   const error = useGame((s) => s.error)
   const goHome = useGame((s) => s.goHome)
+  const hotlineOpen = useGame((s) => s.hotlineOpen)
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-white shadow-sm">
@@ -25,6 +27,7 @@ export default function App() {
           </button>
         </div>
       )}
+      {hotlineOpen && <HotlinePage />}
     </div>
   )
 }

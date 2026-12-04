@@ -1,4 +1,5 @@
 import { useGame } from '../store'
+import { Hotline165Button } from './Hotline165'
 
 export function HomeScreen() {
   const start = useGame((s) => s.start)
@@ -25,7 +26,7 @@ export function HomeScreen() {
         開始挑戰
       </button>
       <p className="mt-6 text-center text-sm text-teal-100">
-        遇到可疑狀況，請撥打 <a href="tel:165" className="font-bold underline">165 反詐騙專線</a>
+        遇到可疑狀況，請撥打 <Hotline165Button variant="link" />
       </p>
     </main>
   )

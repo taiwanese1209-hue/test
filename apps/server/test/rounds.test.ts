@@ -61,58 +61,50 @@ describe("一局的組成", () => {
 });
 
 describe("出題與作答", () => {
-  it("每題都要等滿固定時間才出現，回傳內容不含答案", async () => {
+  it("開局後只等一次固定時間，之後一次拿到 5 題，且不含答案", async () => {
     const { rounds, clock } = setup(async (c) => liveQuestion(c));
     const { roundId } = rounds.createRound();
     await rounds.settle(roundId);
 
-    const first = rounds.nextQuestion(roundId, 0);
-    expect(first).toMatchObject({ status: "pending", waitMs: DELAY, delayMs: DELAY });
+    expect(rounds.getQuestions(roundId)).toMatchObject({ status: "pending", waitMs: DELAY, delayMs: DELAY });
     clock.advance(DELAY - 1);
-    expect(rounds.nextQuestion(roundId, 0).status).toBe("pending");
+    expect(rounds.getQuestions(roundId).status).toBe("pending");
     clock.advance(1);
-    const ready = rounds.nextQuestion(roundId, 0);
+    const ready = rounds.getQuestions(roundId);
     expect(ready.status).toBe("ready");
     if (ready.status !== "ready") return;
-    expect(ready.question).not.toHaveProperty("answerId");
-    expect(ready.question).not.toHaveProperty("explanation");
-    expect(ready.question).not.toHaveProperty("redFlags");
+    expect(ready.questions).toHaveLength(5);
+    for (const q of ready.questions) {
+      expect(q).not.toHaveProperty("answerId");
+      expect(q).not.toHaveProperty("explanation");
+      expect(q).not.toHaveProperty("redFlags");
+    }
   });
 
   it("生成太慢時，即使時間到了也繼續等", async () => {
-    let resolve!: (q: Question) => void;
-    const { rounds, clock } = setup((c) => new Promise((r) => (resolve = (q) => r(q ?? liveQuestion(c)))));
+    let resolve!: () => void;
+    const { rounds, clock } = setup((c) => new Promise((r) => (resolve = () => r(liveQuestion(c)))));
     const { roundId } = rounds.createRound();
-    const live = rounds.inspect(roundId).findIndex((s) => s.source === "live");
-    // 先把前面的題目答完
-    for (let i = 0; i < live; i++) {
-      rounds.nextQuestion(roundId, i);
-      clock.advance(DELAY);
-      rounds.nextQuestion(roundId, i);
-      rounds.answer(roundId, i, "A");
-    }
-    rounds.nextQuestion(roundId, live);
     clock.advance(DELAY);
-    expect(rounds.nextQuestion(roundId, live).status).toBe("pending");
-    resolve(undefined as unknown as Question);
+    expect(rounds.getQuestions(roundId).status).toBe("pending");
+    expect(() => rounds.answer(roundId, 0, "A")).toThrow("題目尚未出現");
+    resolve();
     await rounds.settle(roundId);
-    expect(rounds.nextQuestion(roundId, live).status).toBe("ready");
+    expect(rounds.getQuestions(roundId).status).toBe("ready");
   });
 
   it("答完 5 題後計分正確，且必須依序作答", async () => {
     const { rounds, clock } = setup(async (c) => liveQuestion(c));
     const { roundId } = rounds.createRound();
     await rounds.settle(roundId);
-    expect(() => rounds.nextQuestion(roundId, 1)).toThrow("請依序作答");
     expect(() => rounds.answer(roundId, 0, "A")).toThrow("題目尚未出現");
+    clock.advance(DELAY);
+    expect(() => rounds.answer(roundId, 1, "A")).toThrow("請依序作答");
 
     const slots = rounds.inspect(roundId);
     const wrong = (id: string) => (["A", "B", "C"] as const).find((o) => o !== id)!;
     let last;
     for (let i = 0; i < 5; i++) {
-      rounds.nextQuestion(roundId, i);
-      clock.advance(DELAY);
-      expect(rounds.nextQuestion(roundId, i).status).toBe("ready");
       // 測試用的即時生成題沿用範例的正解，所以可以從類別查出答案
       const answerId = categories.find((c) => c.id === slots[i]!.categoryId)!.example.answerId;
       // 前 3 題答對，後 2 題答錯

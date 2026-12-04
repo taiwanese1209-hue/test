@@ -1,7 +1,7 @@
 import type {
   AnswerResponse,
   CreateRoundResponse,
-  NextQuestionResponse,
+  RoundQuestionsResponse,
   OptionId,
 } from '@game/shared'
 
@@ -17,8 +17,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   createRound: () => request<CreateRoundResponse>('/api/rounds', { method: 'POST' }),
-  nextQuestion: (roundId: string, index: number) =>
-    request<NextQuestionResponse>(`/api/rounds/${roundId}/questions/${index}`),
+  getQuestions: (roundId: string) => request<RoundQuestionsResponse>(`/api/rounds/${roundId}/questions`),
   answer: (roundId: string, index: number, optionId: OptionId) =>
     request<AnswerResponse>(`/api/rounds/${roundId}/questions/${index}/answer`, {
       method: 'POST',

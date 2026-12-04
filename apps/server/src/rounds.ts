@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   toPublicQuestion,
   type AnswerResponse,
-  type NextQuestionResponse,
+  type RoundQuestionsResponse,
   type OptionId,
   type Question,
 } from "@game/shared";
@@ -15,8 +15,6 @@ interface Slot {
   source: "example" | "live";
   question?: Question;
   pending?: Promise<void>;
-  /** 玩家第一次要這一題的時間，等待時間從這裡起算 */
-  requestedAt?: number;
   chosen?: OptionId;
 }
 
@@ -118,6 +116,14 @@ export function createRoundManager(opts: RoundManagerOptions) {
     return round.slots.filter((s) => s.chosen).length;
   }
 
+  /** 開局後要等滿固定時間，而且每一題都準備好了，才能出題 */
+  function waitMsOf(round: Round): number {
+    const waitMs = Math.max(0, round.createdAt + opts.delayMs - now());
+    // 萬一時間到了生成還沒結束就繼續等（逾時後備援會補上）
+    if (waitMs === 0 && round.slots.some((s) => !s.question)) return 1000;
+    return waitMs;
+  }
+
   function getSlot(round: Round, index: number): Slot {
     if (!Number.isInteger(index) || index < 0 || index >= round.slots.length) {
       throw new RoundError(400, "題號不正確");
@@ -126,25 +132,19 @@ export function createRoundManager(opts: RoundManagerOptions) {
     return round.slots[index]!;
   }
 
-  function nextQuestion(roundId: string, index: number): NextQuestionResponse {
+  /** 一次取得整局的 5 題。開局後不論題目來源，都要等滿同樣的時間才會回傳 */
+  function getQuestions(roundId: string): RoundQuestionsResponse {
     const round = getRound(roundId);
-    const slot = getSlot(round, index);
-    slot.requestedAt ??= now();
-    const waitMs = Math.max(0, slot.requestedAt + opts.delayMs - now());
-    // 不論來源，都要等滿固定時間；萬一生成還沒好就繼續等（備援會在逾時後補上）
-    if (waitMs > 0 || !slot.question) {
-      return { status: "pending", waitMs: Math.max(waitMs, 1000), delayMs: opts.delayMs };
-    }
-    return { status: "ready", index, total: round.slots.length, question: toPublicQuestion(slot.question) };
+    const waitMs = waitMsOf(round);
+    if (waitMs > 0) return { status: "pending", waitMs, delayMs: opts.delayMs };
+    return { status: "ready", questions: round.slots.map((s) => toPublicQuestion(s.question!)) };
   }
 
   function answer(roundId: string, index: number, optionId: OptionId): AnswerResponse {
     const round = getRound(roundId);
     const slot = getSlot(round, index);
     const q = slot.question;
-    if (!q || slot.requestedAt === undefined || now() < slot.requestedAt + opts.delayMs) {
-      throw new RoundError(409, "題目尚未出現");
-    }
+    if (!q || waitMsOf(round) > 0) throw new RoundError(409, "題目尚未出現");
     if (!q.options.some((o) => o.id === optionId)) throw new RoundError(400, "沒有這個選項");
     slot.chosen = optionId;
 
@@ -171,7 +171,7 @@ export function createRoundManager(opts: RoundManagerOptions) {
     return getRound(roundId).slots.map((s) => ({ categoryId: s.categoryId, source: s.source }));
   }
 
-  return { createRound, nextQuestion, answer, settle, inspect };
+  return { createRound, getQuestions, answer, settle, inspect };
 }
 
 export type RoundManager = ReturnType<typeof createRoundManager>;

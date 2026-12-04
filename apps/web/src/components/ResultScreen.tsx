@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useGame } from '../store'
+import { Hotline165Button } from './Hotline165'
 
 function rank(score: number, total: number) {
   if (score === total) return { emoji: '🏆', title: '防詐達人', text: '全部答對！詐騙集團完全騙不了你。' }
@@ -46,12 +47,7 @@ export function ResultScreen() {
           <li>② 不信：保證獲利、監管帳戶都是假的</li>
           <li>③ 不轉帳：先查證，再處理</li>
         </ul>
-        <a
-          href="tel:165"
-          className="mt-4 block rounded-xl bg-red-600 py-3 text-center text-xl font-bold text-white active:scale-95"
-        >
-          📞 撥打 165 反詐騙專線
-        </a>
+        <Hotline165Button />
       </div>
 
       <div className="mt-auto flex w-full flex-col gap-3">
