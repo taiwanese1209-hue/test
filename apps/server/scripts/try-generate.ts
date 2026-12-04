@@ -1,13 +1,31 @@
 // 實測生成時間，用來校正 GENERATION_TIMEOUT_MS
 // 用法：npm run gen:try -w @game/server -- [次數] [類別 id]
 import { loadCategories } from "../src/categories.js";
-import fs from "node:fs";
-import { config, envFile } from "../src/config.js";
+import { config, envFile, readEnvFile } from "../src/config.js";
 import { generateQuestion } from "../src/generator.js";
 
 // 先檢查 .env 與金鑰（只顯示開頭，不會印出完整金鑰）
 const key = process.env.ANTHROPIC_API_KEY ?? "";
-console.log(`.env：${fs.existsSync(envFile) ? "找到" : "找不到"}（${envFile}）`);
+const env = readEnvFile();
+if (!env) {
+  console.log(`.env：找不到（${envFile}）`);
+} else {
+  console.log(`.env：找到（${envFile}），${env.bytes} 位元組，編碼 ${env.encoding}`);
+  if (env.bytes === 0) console.log("  ⚠️ 檔案是空的：在 VS Code 裡按 Ctrl+S 存檔了嗎？");
+  const lines = env.text.split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith("#"));
+  console.log(`  有內容的行（只顯示等號前的名稱）：`);
+  for (const l of lines) {
+    const eq = l.indexOf("=");
+    if (eq === -1) {
+      const hint = l.includes("：") ? "（用了全形冒號「：」，請改成半形等號 =）" : l.startsWith("sk-ant-") ? "（這行是金鑰本身，要接在 ANTHROPIC_API_KEY= 的同一行後面）" : "（沒有等號 =）";
+      console.log(`    - ${l.slice(0, 10)}…${hint}`);
+    } else {
+      const name = l.slice(0, eq).trim();
+      const hasValue = l.slice(eq + 1).trim().length > 0;
+      console.log(`    - ${name}=${hasValue ? "（有值）" : "（⚠️ 等號後面是空的）"}`);
+    }
+  }
+}
 console.log(
   `ANTHROPIC_API_KEY：${key ? `已讀到，長度 ${key.length}，開頭 ${key.slice(0, 7)}…${key.startsWith("sk-ant-") ? "" : "（⚠️ 應該以 sk-ant- 開頭）"}` : "沒有讀到"}\n`,
 );

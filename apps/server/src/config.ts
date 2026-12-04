@@ -7,10 +7,31 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 // 讀取專案最上層的 .env（不存在就略過；已經設定的環境變數優先）
 export const envFile = path.resolve(here, "../../../.env");
-if (fs.existsSync(envFile)) {
-  // 去掉 Windows 編輯器可能加在開頭的 BOM，否則第一行的變數名稱會讀錯
-  const text = fs.readFileSync(envFile, "utf8").replace(/^\uFEFF/, "");
-  for (const [key, value] of Object.entries(parseEnv(text))) {
+
+/** 讀出 .env 的文字，處理 Windows 常見的 UTF-16 編碼與 BOM */
+export function readEnvFile(): { text: string; bytes: number; encoding: string } | null {
+  if (!fs.existsSync(envFile)) return null;
+  const buf = fs.readFileSync(envFile);
+  let encoding = "UTF-8";
+  let text: string;
+  if (buf[0] === 0xff && buf[1] === 0xfe) {
+    encoding = "UTF-16 LE";
+    text = buf.subarray(2).toString("utf16le");
+  } else if (buf[0] === 0xfe && buf[1] === 0xff) {
+    encoding = "UTF-16 BE";
+    const swapped = Buffer.from(buf.subarray(2));
+    swapped.swap16();
+    text = swapped.toString("utf16le");
+  } else {
+    if (buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) encoding = "UTF-8（有 BOM）";
+    text = buf.toString("utf8").replace(/^\uFEFF/, "");
+  }
+  return { text, bytes: buf.length, encoding };
+}
+
+const env = readEnvFile();
+if (env) {
+  for (const [key, value] of Object.entries(parseEnv(env.text))) {
     if (!process.env[key] && value) process.env[key] = value.trim();
   }
 }
