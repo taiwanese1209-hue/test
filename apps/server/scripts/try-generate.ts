@@ -1,8 +1,16 @@
 // 實測生成時間，用來校正 GENERATION_TIMEOUT_MS
 // 用法：npm run gen:try -w @game/server -- [次數] [類別 id]
 import { loadCategories } from "../src/categories.js";
-import { config } from "../src/config.js";
+import fs from "node:fs";
+import { config, envFile } from "../src/config.js";
 import { generateQuestion } from "../src/generator.js";
+
+// 先檢查 .env 與金鑰（只顯示開頭，不會印出完整金鑰）
+const key = process.env.ANTHROPIC_API_KEY ?? "";
+console.log(`.env：${fs.existsSync(envFile) ? "找到" : "找不到"}（${envFile}）`);
+console.log(
+  `ANTHROPIC_API_KEY：${key ? `已讀到，長度 ${key.length}，開頭 ${key.slice(0, 7)}…${key.startsWith("sk-ant-") ? "" : "（⚠️ 應該以 sk-ant- 開頭）"}` : "沒有讀到"}\n`,
+);
 
 const runs = Number(process.argv[2] ?? 1);
 const onlyId = process.argv[3];
