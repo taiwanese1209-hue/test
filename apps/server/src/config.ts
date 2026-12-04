@@ -48,6 +48,8 @@ export const config = {
   /** 每一題的固定等待時間 = 生成上限 + 1 秒。開發時可用 QUESTION_DELAY_MS 調短。 */
   questionDelayMs: num(process.env.QUESTION_DELAY_MS, generationTimeoutMs + 1_000),
   roundSize: 5,
+  /** 非 AI 生成的題目抽到正常情境題的機率（0～1），測試時可設成 1 */
+  legitRate: num(process.env.LEGIT_RATE, 0.25),
   /** 未作答的局保留多久（毫秒） */
   roundTtlMs: 60 * 60 * 1000,
   contentDir: process.env.CONTENT_DIR ?? path.resolve(here, "../../../content/categories"),

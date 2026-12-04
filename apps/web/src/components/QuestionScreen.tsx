@@ -25,7 +25,7 @@ export function QuestionScreen() {
         </span>
       </div>
 
-      <ScenarioView question={question} redFlags={feedback?.redFlags} />
+      <ScenarioView question={question} redFlags={feedback?.redFlags} isScam={feedback?.isScam ?? true} />
 
       <h2 className="mt-2 text-xl font-bold">{question.question}</h2>
       <div className="flex flex-col gap-3">
@@ -58,9 +58,18 @@ export function QuestionScreen() {
           className={`rounded-2xl p-5 ${feedback.correct ? 'bg-emerald-50 text-emerald-950' : 'bg-red-50 text-red-950'}`}
         >
           <p className="text-2xl font-black">{feedback.correct ? '🎉 答對了！' : '😮 差一點！'}</p>
-          {!feedback.correct && <p className="mt-1 font-bold">正確答案是 {feedback.answerId}</p>}
+          <p
+            className={`mt-2 inline-block rounded-full px-3 py-1 text-sm font-bold ${
+              feedback.isScam ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'
+            }`}
+          >
+            {feedback.isScam ? '🚩 這是詐騙' : '✅ 這是正常的情境，不是詐騙'}
+          </p>
+          {!feedback.correct && <p className="mt-2 font-bold">正確答案是 {feedback.answerId}</p>}
           <p className="mt-3 text-lg leading-relaxed">{feedback.explanation}</p>
-          <p className="mt-3 text-sm text-slate-600">上方情境中的 🚩 是這題的破綻。</p>
+          <p className="mt-3 text-sm text-slate-600">
+            {feedback.isScam ? '上方情境中的 🚩 是這題的破綻。' : '上方情境中的 ✅ 是讓你可以放心的地方。'}
+          </p>
         </div>
       )}
 

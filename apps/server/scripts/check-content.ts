@@ -7,7 +7,7 @@ try {
   console.log(`✅ ${categories.length} 個類別全部通過：`);
   for (const c of categories) {
     const formats = [...new Set(c.examples.map((e) => e.format))].join("、");
-    console.log(`  - ${c.id}（${c.title}）：${c.examples.length} 題範例，格式 ${formats}`);
+    console.log(`  - ${c.id}（${c.title}）：${c.examples.length} 題詐騙範例、${c.legit.length} 題正常情境，格式 ${formats}`);
   }
 } catch (err) {
   console.error(`❌ ${(err as Error).message}`);

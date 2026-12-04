@@ -1,9 +1,15 @@
+import { createContext, useContext } from 'react'
 import type { Message, PublicQuestion, RedFlag } from '@game/shared'
 
 interface Props {
   question: PublicQuestion
   redFlags?: RedFlag[]
+  /** 答題後才知道：false 代表正常情境，redFlags 改用綠色 ✅ 標出可以放心的地方 */
+  isScam?: boolean
 }
+
+/** 標記的語氣：詐騙題用紅色 🚩，正常情境用綠色 ✅ */
+const ToneContext = createContext<'scam' | 'legit'>('scam')
 
 type ViewProps = {
   q: PublicQuestion
@@ -12,14 +18,16 @@ type ViewProps = {
 }
 
 /** 依題目格式呈現情境。答題後傳入 redFlags 會標出破綻。 */
-export function ScenarioView({ question, redFlags }: Props) {
+export function ScenarioView({ question, redFlags, isScam = true }: Props) {
   const flagOf = (i: number) => redFlags?.find((f) => f.messageIndex === i)
   const View = VIEWS[question.format]
   return (
-    <section>
-      <p className="mb-3 rounded-xl bg-slate-100 p-3 text-base leading-relaxed text-slate-700">{question.intro}</p>
-      <View q={question} flagOf={flagOf} />
-    </section>
+    <ToneContext.Provider value={isScam ? 'scam' : 'legit'}>
+      <section style={{ '--flag': isScam ? '#ef4444' : '#10b981' } as React.CSSProperties}>
+        <p className="mb-3 rounded-xl bg-slate-100 p-3 text-base leading-relaxed text-slate-700">{question.intro}</p>
+        <View q={question} flagOf={flagOf} />
+      </section>
+    </ToneContext.Provider>
   )
 }
 
@@ -32,11 +40,17 @@ const VIEWS: Record<PublicQuestion['format'], (p: ViewProps) => React.JSX.Elemen
   web: WebView,
 }
 
-const ring = (flag?: RedFlag, color = 'ring-red-500') => (flag ? `ring-2 ${color}` : '')
+/** 被標記的區塊加上外框；顏色由 CSS 變數 --flag 決定（詐騙紅、正常綠） */
+const ring = (flag?: RedFlag, extra = '') => (flag ? `ring-2 ring-[var(--flag)] ${extra}` : '')
 
 function FlagNote({ flag }: { flag?: RedFlag }) {
+  const tone = useContext(ToneContext)
   if (!flag) return null
-  return <p className="mt-1 rounded-lg bg-red-50 px-2 py-1 text-left text-sm font-medium text-red-700">🚩 {flag.reason}</p>
+  return tone === 'scam' ? (
+    <p className="mt-1 rounded-lg bg-red-50 px-2 py-1 text-left text-sm font-medium text-red-700">🚩 {flag.reason}</p>
+  ) : (
+    <p className="mt-1 rounded-lg bg-emerald-50 px-2 py-1 text-left text-sm font-medium text-emerald-800">✅ {flag.reason}</p>
+  )
 }
 
 function SystemLine({ m, flag }: { m: Message; flag?: RedFlag }) {
@@ -77,7 +91,7 @@ function Bubbles({ q, flagOf, them, me }: ViewProps & { them: string; me: string
 function ChatView({ q, flagOf }: ViewProps) {
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200">
-      <header className={`flex items-center gap-3 bg-emerald-600 px-4 py-3 text-white ${ring(flagOf(-1), 'ring-red-400 ring-inset')}`}>
+      <header className={`flex items-center gap-3 bg-emerald-600 px-4 py-3 text-white ${ring(flagOf(-1), 'ring-inset')}`}>
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/25 font-bold">{q.contactName.slice(0, 1)}</span>
         <div>
           <p className="font-bold leading-tight">{q.contactName}</p>
@@ -95,7 +109,7 @@ function ChatView({ q, flagOf }: ViewProps) {
 function SmsView({ q, flagOf }: ViewProps) {
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <header className={`border-b border-slate-200 bg-slate-50 px-4 py-3 text-center ${ring(flagOf(-1), 'ring-red-500 ring-inset')}`}>
+      <header className={`border-b border-slate-200 bg-slate-50 px-4 py-3 text-center ${ring(flagOf(-1), 'ring-inset')}`}>
         <p className="font-bold">{q.contactName}</p>
         {q.contactDetail && <p className="text-xs text-slate-500">{q.contactDetail}</p>}
       </header>
@@ -110,7 +124,7 @@ function SmsView({ q, flagOf }: ViewProps) {
 function CallView({ q, flagOf }: ViewProps) {
   return (
     <div className="overflow-hidden rounded-2xl bg-slate-800 text-white">
-      <header className={`flex flex-col items-center gap-1 bg-slate-900 px-4 py-5 ${ring(flagOf(-1), 'ring-red-400 ring-inset')}`}>
+      <header className={`flex flex-col items-center gap-1 bg-slate-900 px-4 py-5 ${ring(flagOf(-1), 'ring-inset')}`}>
         <span className="text-3xl">📞</span>
         <p className="text-lg font-bold">{q.contactName}</p>
         {q.contactDetail && <p className="text-sm text-slate-400">{q.contactDetail}</p>}
@@ -126,7 +140,7 @@ function CallView({ q, flagOf }: ViewProps) {
             </div>
           ) : (
             <div key={i}>
-              <p className={`rounded-xl p-2 text-base leading-relaxed ${ring(flagOf(i), 'ring-red-400')}`}>
+              <p className={`rounded-xl p-2 text-base leading-relaxed ${ring(flagOf(i))}`}>
                 <span className={`mr-2 font-bold ${m.sender === 'me' ? 'text-sky-300' : 'text-amber-300'}`}>
                   {m.sender === 'me' ? '你：' : '對方：'}
                 </span>
@@ -262,7 +276,7 @@ function WebControl({ text, flag }: { text: string; flag?: RedFlag }) {
   const [kind, ...rest] = text.split('：')
   const label = rest.join('：') || text
   if (kind?.includes('按鈕')) {
-    return <div className={`rounded-lg bg-orange-500 py-3 text-center font-bold text-white ${ring(flag, 'ring-red-600 ring-offset-2')}`}>{label}</div>
+    return <div className={`rounded-lg bg-orange-500 py-3 text-center font-bold text-white ${ring(flag, 'ring-offset-2')}`}>{label}</div>
   }
   return (
     <div className={`rounded-lg p-1 ${ring(flag)}`}>
